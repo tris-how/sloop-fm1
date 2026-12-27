@@ -41,6 +41,7 @@ button:focus-visible,input:focus-visible,summary:focus-visible,[role=slider]:foc
 .pads{display:grid;grid-template-columns:1fr 1fr;gap:22px 14px;padding-bottom:6px}
 .pad{--c:var(--p0);--e:var(--e0);aspect-ratio:1/.95;border-radius:24px;background:var(--c);box-shadow:0 8px 0 var(--e);
   text-align:left;padding:14px 16px;display:flex;flex-direction:column;justify-content:space-between;min-width:0}
+.pad:last-child{grid-column:1/-1;aspect-ratio:auto;min-height:130px}
 .pad:active{transform:translateY(6px);box-shadow:0 2px 0 var(--e)}
 .pad .n{font-size:40px;font-weight:800;line-height:1}
 .pad .t{font-size:20px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -101,7 +102,7 @@ input[type=text]{display:block;width:100%;margin-top:6px;min-height:54px;border-
         <li>iPhone or iPad: open this page in the free <a href="https://apps.apple.com/app/id6757226617" target="_blank" rel="noopener">MIDIWeb Browser</a> app. Safari and Chrome on iPhone can't reach the FM-1. Android: use Chrome.</li>
         <li>Use a USB-C cable that carries data, then tap Connect and allow MIDI.</li>
       </ol>
-      <p>Buttons 1 to 4 are SLOOP's sample slots USR1 to USR4. Playing one changes track 1 to that sample. Songs that use a slot will play whatever sound is in it now.</p>
+      <p>Buttons 1 to 3 are SLOOP's sample slots USR1 to USR3. USR4 is left out on purpose: it overlaps the FM-1's own Bluetooth settings, so don't fill it from other tools either. Playing one changes track 1 to that sample. Songs that use a slot will play whatever sound is in it now.</p>
       <p>More sounds plays SLOOP's own presets on track 1. "Add from a file" reads DX7 sound files (.syx), which are free to find online. SLOOP has room for 27 of them. Removing one also affects songs that use it.</p>
       <p>Recordings stay on this phone and the FM-1. Nothing is uploaded.</p>
       <p id="fw"></p>
@@ -768,7 +769,7 @@ function paint() {
   $("chip").classList.toggle("on", !!link);
   $("connect").hidden = !!link; $("more").hidden = !link;
   $("fw").textContent = link ? "Connected to " + link.info.version + "." : "";
-  $("pads").replaceChildren(...[0, 1, 2, 3].map((i) => {
+  $("pads").replaceChildren(...[0, 1, 2].map((i) => {
     const s = slots && slots[i], b = document.createElement("button");
     b.className = "pad c" + i + (live === i ? " live" : "");
     const part = (c, t) => { const e = document.createElement("span"); e.className = c; e.textContent = t; return e; };
@@ -823,7 +824,7 @@ async function connect() {
       l = await S.connect(t);
       if (l.info.protocol < 4 || !l.info.engines.includes("SAMPLE")) throw new Error("old");
       const inf = await S.smpInfo(l);
-      if (inf.nslots < 4) throw new Error("old");
+      if (inf.nslots < 3) throw new Error("old");
       slots = inf.slots; link = l;
     } catch (e) {
       drop(); message("Your FM-1 needs setting up", "It didn't answer as SLOOP. Ask a grown-up to look at the steps below.");
