@@ -20,7 +20,7 @@ jobs:
           {
             set -ex
             pip3 install --break-system-packages Pillow
-            tools/get_toolchain.sh
+            sh tools/get_toolchain.sh
             git clone --depth 1 --branch AC79NN_SDK_V1.2.1_2023-12-13 https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git ~/fw-AC79_AIoT_SDK
             sh build.sh
             gcc -O1 -w -Ibuild/gen -Ifirmware/src -Itools/wasm_shim -Itests -o /tmp/easy_test tests/easy_test.c -lm
