@@ -1,0 +1,98 @@
++ pip3 install --break-system-packages Pillow
+Defaulting to user installation because normal site-packages is not writeable
+Collecting Pillow
+  Downloading pillow-13.0.0-cp314-cp314-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl.metadata (9.1 kB)
+Downloading pillow-13.0.0-cp314-cp314-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl (7.1 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 7.1/7.1 MB 34.6 MB/s eta 0:00:00
+Installing collected packages: Pillow
+Successfully installed Pillow-13.0.0
++ sh tools/get_toolchain.sh
+  % Total    % Received % Xferd  Average Speed  Time    Time    Time   Current
+                                 Dload  Upload  Total   Spent   Left   Speed
+  0      0   0      0   0      0      0      0                              0  0      0   0      0   0      0      0      0                              0  0      0   0      0   0      0      0      0                              0
+  0      0   0      0   0      0      0      0                              0  0 24.82M   0 115.5k   0      0  62459      0   06:56   00:01   06:55 115.5k 15 24.82M  15  3.83M   0      0  1.32M      0   00:18   00:02   00:16  1.91M100 24.82M 100 24.82M   0      0  6.56M      0   00:03   00:03          1.91M100 24.82M 100 24.82M   0      0  6.56M      0   00:03   00:03          1.91M100 24.82M 100 24.82M   0      0  6.56M      0   00:03   00:03          1.91M
+JIELI_TOOLCHAIN=/home/runner/.jieli/toolchain (jieli-linux-toolchains-20260730.1)
++ git clone --depth 1 --branch AC79NN_SDK_V1.2.1_2023-12-13 https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git /home/runner/fw-AC79_AIoT_SDK
+Cloning into '/home/runner/fw-AC79_AIoT_SDK'...
+warning: refs/tags/AC79NN_SDK_V1.2.1_2023-12-13 b02c8c9354c077238ccbf764e36eff53782e1c16 is not a commit!
+Note: switching to 'd179b4484759423312073f5fbb232501aa491047'.
+
+You are in 'detached HEAD' state. You can look around, make experimental
+changes and commit them, and you can discard any commits you make in this
+state without impacting any branches by switching back to a branch.
+
+If you want to create a new branch to retain commits you create, you may
+do so (now or later) by using -c with the switch command. Example:
+
+  git switch -c <new-branch-name>
+
+Or undo this operation with:
+
+  git switch -
+
+Turn off this advice by setting config variable advice.detachedHead to false
+
+Updating files:  60% (9175/15258)Updating files:  60% (9291/15258)Updating files:  61% (9308/15258)Updating files:  62% (9460/15258)Updating files:  63% (9613/15258)Updating files:  64% (9766/15258)Updating files:  65% (9918/15258)Updating files:  66% (10071/15258)Updating files:  67% (10223/15258)Updating files:  68% (10376/15258)Updating files:  69% (10529/15258)Updating files:  70% (10681/15258)Updating files:  71% (10834/15258)Updating files:  72% (10986/15258)Updating files:  73% (11139/15258)Updating files:  74% (11291/15258)Updating files:  75% (11444/15258)Updating files:  76% (11597/15258)Updating files:  77% (11749/15258)Updating files:  78% (11902/15258)Updating files:  79% (12054/15258)Updating files:  80% (12207/15258)Updating files:  81% (12359/15258)Updating files:  82% (12512/15258)Updating files:  83% (12665/15258)Updating files:  84% (12817/15258)Updating files:  85% (12970/15258)Updating files:  86% (13122/15258)Updating files:  87% (13275/15258)Updating files:  88% (13428/15258)Updating files:  89% (13580/15258)Updating files:  90% (13733/15258)Updating files:  91% (13885/15258)Updating files:  92% (14038/15258)Updating files:  93% (14190/15258)Updating files:  94% (14343/15258)Updating files:  95% (14496/15258)Updating files:  96% (14648/15258)Updating files:  97% (14801/15258)Updating files:  98% (14953/15258)Updating files:  99% (15106/15258)Updating files: 100% (15258/15258)Updating files: 100% (15258/15258), done.
++ sh build.sh
+font S: ter-u16b.bdf 16px h 16, digit adv 8, 5376 B
+font L: ter-u16b.bdf 16px h 32, digit adv 16, the S bitmaps at 2x (0 B)
+icons: 86 of 86 (192x72 L), 3096 B
+tables: /home/runner/work/sloop-fm1/sloop-fm1/build/gen/felucca_tables.h
+loader: image 8180 B at 0x1c0a800, bss end 0x1c0f3d0
+loader: ota.bin 6920 B
+generated waves into /home/runner/work/sloop-fm1/sloop-fm1/build/genwav
+samples: 8 sets, 49 zones, 283212 B ADPCM
+drum kits: 32 synthesised -> /home/runner/work/sloop-fm1/sloop-fm1/build/gen/felucca_drumkits.h
+fm6 patches: 8 -> /home/runner/work/sloop-fm1/sloop-fm1/build/gen/felucca_fm6.h
+logo: splash 240x188, 4635 B RLE -> /home/runner/work/sloop-fm1/sloop-fm1/build/gen/sloop_logo.h
+  ok    .ram_text: 925 insns, no calls
+  ok    .c1_text: 160 B, the second core's loop in RAM
+  ok    image 574680 B; RAM .data+.bss 59372 B of 98304; lowram 22772 B of 29384; pool 333900 B of 344064
+  ok    register access: hal/ only (src/, loader/ clean)
+app      /home/runner/work/sloop-fm1/sloop-fm1/build/felucca.bin  574680 B
+loader   /home/runner/work/sloop-fm1/sloop-fm1/build/loader/ota.bin  6920 B
+package  /home/runner/work/sloop-fm1/sloop-fm1/build/felucca.fwsc  610076 B, identity FM-1_900
++ gcc -O1 -w -Ibuild/gen -Ifirmware/src -Itools/wasm_shim -Itests -o /tmp/easy_test tests/easy_test.c -lm
++ /tmp/easy_test
+ok   easy_on
+ok   trk[0].eng_req!=e0||trk[0].preset!=p0
+sounds 153
+ok   preset_pos(&tot)==st
+ok   song.sel==1
+ok   trk[1].p[P_LEVEL]<lv
+ok   song.g[G_BPM]>bp
+ok   song.octave==1
+ok   song.octave==0
+ok   !ui.menu&&ui.layer==LY_PLAY&&easy_on&&!vis_on
+ok   rec_wait
+ft 1 playing 0
+ok   song.playing
+ok   steps(1)>=3
+ok   !song.playing
+ok   song.sel==3
+ok   TDRUM->p[P_E0]!=k
+ok   song.playing
+ok   steps(3)>=2
+ok   steps(3)==0
+ok   steps(3)==n
+zones 1
+ok   song.sel==0
+ok   found
+ok   easy_usr_of(TSEL)<0
+ok   easy_usr_of(TSEL)==1
+ok   easy_on
+ok   !easy_on
+ok   !ui.menu&&ui.layer==LY_PLAY&&!on_song_page()
+ok   !ui.home&&cur_page()->fam==FAM_ENV
+ok   easy_on
+ok   params_check(why,200)
+ok   params_check(why,200)
+ok   !fl_bad&&!audio_bad
+fails 0
++ python3 web/make_site.py build/felucca.fwsc 2.8.5-easy site --beta
+site: site: webapp/installer (34869 B), webapp/editor, firmware/sloop-2.8.5-easy.fwsc (610076 B, FM-1_900)
++ mkdir -p site/sound-swap
++ cp sound-swap/index.html site/sound-swap/
++ python3 bluetooth/make.py site/bluetooth
+bluetooth: site/bluetooth 32878 FM-1_700
++ touch site/.nojekyll
