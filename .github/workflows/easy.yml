@@ -1,0 +1,41 @@
+name: Build Easy Mode
+on:
+  push:
+    branches: [easy-mode]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: easy-build
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        id: build
+        shell: bash
+        run: |
+          mkdir -p /tmp/res; set -o pipefail
+          {
+            set -ex
+            pip3 install --break-system-packages Pillow
+            tools/get_toolchain.sh
+            git clone --depth 1 --branch AC79NN_SDK_V1.2.1_2023-12-13 https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git ~/fw-AC79_AIoT_SDK
+            sh build.sh
+            gcc -O1 -w -Ibuild/gen -Ifirmware/src -Itools/wasm_shim -Itests -o /tmp/easy_test tests/easy_test.c -lm
+            /tmp/easy_test
+            python3 web/make_site.py build/felucca.fwsc 2.8.5-easy site --beta
+            mkdir -p site/sound-swap && cp sound-swap/index.html site/sound-swap/
+            touch site/.nojekyll
+          } 2>&1 | tee /tmp/res/build.log
+      - name: Keep the log and the package
+        if: always()
+        run: |
+          cp build/felucca.fwsc build/felucca.bin /tmp/res/ 2>/dev/null || true
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          url="https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}"
+          pub() { cd "$1" && git init -q && git checkout -q -b "$2" && git add -A && git commit -q -m "Built from ${{ github.sha }}" && git push -q -f "$url" "$2"; }
+          (pub /tmp/res build-output)
+          if [ "${{ steps.build.outcome }}" = success ]; then (pub "$PWD/site" gh-pages); fi

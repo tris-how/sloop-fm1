@@ -1,3 +1,5 @@
+> **This is a modified version of SLOOP 2.8.5, not the original.** Changed on 27 December 2026: it adds **Easy Mode**, one simple screen for a new player (`firmware/src/easy.c`), and **Sound Swap**, a small web page that loads sounds from a phone (`sound-swap/`). It has not been tested on a real FM-1. For the original, go to [isod89/sloop-fm1](https://github.com/isod89/sloop-fm1); please don't report problems with this version there. Same licence: GPL-3.0, no warranty.
+
 <p align="center"><img src="assets/logo/sloop-logo.png" alt="SLOOP" width="420"></p>
 
 <p align="center"><b>A live groovebox firmware for the M-VAVE FM-1 — for any style.</b><br>

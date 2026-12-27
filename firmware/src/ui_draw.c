@@ -1049,6 +1049,8 @@ UI_SMALL static void ui_timers(void)
 static void vis_draw(void);                     /* ui_vis.c */
 static int vis_shown(void);
 static uint8_t vis_on, vis_shown_last, vis_name_t;   /* the visualiser (ui_vis.c): on, drawn last frame, its name's time */
+static uint8_t easy_on;                         /* easy.c */
+UI_SMALL static void easy_draw(void);
 UI_SMALL static void ui_draw(void)
 {
     ui.frame++;
@@ -1080,6 +1082,12 @@ UI_SMALL static void ui_draw(void)
             hold_screen_draw();
         else
             layer_screen_draw();
+        ui_timers();
+        ui.force = 0;
+        return;
+    }
+    if (easy_on) {                                      /* EASY MODE: its one screen */
+        easy_draw();
         ui_timers();
         ui.force = 0;
         return;
