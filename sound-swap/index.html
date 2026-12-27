@@ -1,0 +1,1410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#191b45">
+<title>Sound Swap</title>
+<!--
+  Sound Swap: a small sample loader for an M-VAVE FM-1 running SLOOP.
+  SPDX-License-Identifier: GPL-3.0-only
+  The device protocol and sample encoder come from Consort (github.com/zisonzishen0415-stack/sloop-consort),
+  written for SLOOP (github.com/isod89/sloop-fm1), which is based on Felucca by Leo Kuroshita / Hügelton
+  Instruments. All GPL-3.0. This page is its own complete source. No warranty.
+-->
+<style>
+:root{--ink:#191b45;--soft:#585b86;--bg:#e7eaff;--card:#fff;--line:#c9cef2;
+  --p0:#ff7a59;--p1:#ffc933;--p2:#3fcf9b;--p3:#74a2ff;
+  --e0:#c94a2c;--e1:#cc9600;--e2:#1a9367;--e3:#3f6bd0}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:500 17px/1.4 ui-rounded,"SF Pro Rounded","Nunito",system-ui,sans-serif;
+  padding:max(16px,env(safe-area-inset-top)) 16px max(20px,env(safe-area-inset-bottom));-webkit-text-size-adjust:100%}
+main{max-width:460px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+h1,h2{margin:0;font-weight:800;letter-spacing:-.02em;line-height:1.1}
+h1{font-size:30px}h2{font-size:26px}
+p{margin:0}
+button,input{font:inherit;color:inherit}
+button{border:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible,summary:focus-visible,[role=slider]:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.big{display:block;width:100%;min-height:58px;padding:12px 18px;border-radius:18px;background:var(--ink);color:#fff;font-weight:800;font-size:19px}
+.big:disabled{background:#a9adcf;cursor:default}
+.plain{min-height:52px;padding:10px 16px;border-radius:16px;background:var(--card);font-weight:700;border:2px solid var(--line)}
+.note{color:var(--soft)}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}
+.chip{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px}
+.chip::before{content:"";width:11px;height:11px;border-radius:50%;background:#a9adcf}
+.chip.on::before{background:var(--e2)}
+.msg{background:var(--card);border-radius:18px;padding:14px 16px}
+.msg b{display:block;font-weight:800}
+.pads{display:grid;grid-template-columns:1fr 1fr;gap:22px 14px;padding-bottom:6px}
+.pad{--c:var(--p0);--e:var(--e0);aspect-ratio:1/.95;border-radius:24px;background:var(--c);box-shadow:0 8px 0 var(--e);
+  text-align:left;padding:14px 16px;display:flex;flex-direction:column;justify-content:space-between;min-width:0}
+.pad:last-child{grid-column:1/-1;aspect-ratio:auto;min-height:130px}
+.pad:active{transform:translateY(6px);box-shadow:0 2px 0 var(--e)}
+.pad .n{font-size:40px;font-weight:800;line-height:1}
+.pad .t{font-size:20px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pad .s{font-size:15px;font-weight:600}
+.pad.live{outline:4px solid var(--ink);outline-offset:3px}
+details{border-top:2px solid var(--line);padding-top:4px;color:var(--soft);font-size:15px}
+summary{padding:10px 0;font-weight:700;min-height:44px}
+details ol{padding-left:20px;margin:0 0 8px}details li{margin-bottom:6px}details p{margin-bottom:8px}
+a{color:var(--ink)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.back{background:none;padding:10px 12px 10px 0;font-weight:700;min-height:44px}
+.rec{width:176px;height:176px;border-radius:50%;margin:14px auto 4px;background:#ef3e4a;color:#fff;font-weight:800;font-size:23px;
+  box-shadow:0 9px 0 #a81f2b;display:block}
+.rec:active{transform:translateY(6px);box-shadow:0 3px 0 #a81f2b}
+.rec.go{border-radius:40px}
+.meter{height:14px;border-radius:7px;background:var(--card);overflow:hidden}
+.meter i{display:block;height:100%;width:0;background:var(--ink)}
+.wave{position:relative;height:150px;border-radius:18px;background:var(--card);touch-action:none;user-select:none;-webkit-user-select:none}
+.wave canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:18px}
+.h{position:absolute;top:0;bottom:0;width:44px;margin-left:-22px;touch-action:none;cursor:ew-resize}
+.h::before{content:"";position:absolute;left:19px;top:0;bottom:0;width:6px;border-radius:3px;background:var(--ink)}
+.h::after{content:"";position:absolute;left:10px;top:50%;width:24px;height:44px;margin-top:-22px;border-radius:12px;background:var(--ink)}
+label{font-weight:800;display:block}
+input[type=text]{display:block;width:100%;margin-top:6px;min-height:54px;border-radius:16px;border:2px solid var(--line);background:var(--card);
+  padding:8px 16px;font-size:20px;font-weight:800;text-transform:uppercase}
+.stack{display:flex;flex-direction:column;gap:14px}
+.bar{height:26px;border-radius:13px;background:var(--card);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--c,var(--p2))}
+.badge{display:inline-grid;place-items:center;width:46px;height:46px;border-radius:14px;background:var(--c);font-weight:800;font-size:24px}
+.head{display:flex;align-items:center;gap:12px}
+.kinds{display:flex;gap:8px;overflow-x:auto;margin:0 -16px;padding:4px 16px;scrollbar-width:none}.kinds::-webkit-scrollbar{display:none}
+.kinds button{flex:none;min-height:46px;padding:8px 16px;border-radius:23px;background:var(--card);border:2px solid var(--line);font-weight:700}
+.kinds button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+.list{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding-bottom:110px}
+.list button{min-height:58px;border-radius:16px;background:var(--card);border:2px solid var(--line);font-weight:800;font-size:16px;padding:8px 10px;overflow-wrap:anywhere}
+.list button[aria-pressed=true]{background:var(--p1);border-color:var(--ink)}
+.list p{grid-column:1/-1}
+.dock{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:2px solid var(--line);padding:12px 16px max(14px,env(safe-area-inset-bottom))}
+.dock>div{max-width:428px;margin:0 auto;display:flex;align-items:center;gap:12px;justify-content:space-between}
+.dock p{min-width:0;font-weight:700}.dock .big{width:auto;flex:none;min-height:50px}
+.c0{--c:var(--p0);--e:var(--e0)}.c1{--c:var(--p1);--e:var(--e1)}.c2{--c:var(--p2);--e:var(--e2)}.c3{--c:var(--p3);--e:var(--e3)}
+</style>
+</head>
+<body>
+<main>
+  <section id="home" class="stack">
+    <div class="top"><h1>Sound Swap</h1><span id="chip" class="chip" role="status">Not plugged in</span></div>
+    <button id="connect" class="big">Connect my FM-1</button>
+    <div id="msg" class="msg" role="alert" hidden></div>
+    <p id="lead" class="note">Pick a button to put a sound in it.</p>
+    <div id="pads" class="pads"></div>
+    <button id="more" class="big">More sounds</button>
+    <p id="moreMsg" class="note" role="status"></p>
+    <details>
+      <summary>For grown-ups</summary>
+      <ol>
+        <li>The FM-1 must be running SLOOP. <a href="https://github.com/isod89/sloop-fm1" target="_blank" rel="noopener">Get SLOOP</a> and install it from a computer. Back up first.</li>
+        <li>iPhone or iPad: open this page in the free <a href="https://apps.apple.com/app/id6757226617" target="_blank" rel="noopener">MIDIWeb Browser</a> app. Safari and Chrome on iPhone can't reach the FM-1. Android: use Chrome.</li>
+        <li>Use a USB-C cable that carries data, then tap Connect and allow MIDI.</li>
+      </ol>
+      <p>Buttons 1 to 3 are SLOOP's sample slots USR1 to USR3. USR4 is left out on purpose: it overlaps the FM-1's own Bluetooth settings, so don't fill it from other tools either. Playing one changes track 1 to that sample. Songs that use a slot will play whatever sound is in it now.</p>
+      <p>More sounds plays SLOOP's own presets on track 1. "Add from a file" reads DX7 sound files (.syx), which are free to find online. SLOOP has room for 27 of them. Removing one also affects songs that use it.</p>
+      <p>Recordings stay on this phone and the FM-1. Nothing is uploaded.</p>
+      <p id="fw"></p>
+      <p>Free software under GPL-3.0, no warranty. Built on <a href="https://github.com/zisonzishen0415-stack/sloop-consort" target="_blank" rel="noopener">Consort</a>, SLOOP and Felucca.</p>
+    </details>
+  </section>
+
+  <section id="sounds" class="stack" hidden>
+    <div><button class="back" data-home>‹ Back</button></div>
+    <h2 id="sTitle">More sounds</h2>
+    <div id="kinds" class="kinds"></div>
+    <button id="addFile" class="plain" hidden>Add from a file</button>
+    <input id="syx" type="file" hidden>
+    <div id="list" class="list"></div>
+    <div class="dock"><div><p id="now" role="status">Tap a sound, then press the keys.</p><button id="act" class="big" hidden>Keep</button></div></div>
+  </section>
+
+  <section id="choice" class="stack" hidden>
+    <div><button class="back" data-home>‹ Back</button></div>
+    <div class="head"><span class="badge" data-badge></span><h2 id="choiceName"></h2></div>
+    <button id="playKeys" class="big">Play it on the keys</button>
+    <button id="change" class="plain">Change this sound</button>
+    <p id="choiceMsg" class="note" role="status"></p>
+  </section>
+
+  <section id="make" class="stack" hidden>
+    <div><button class="back" data-home>‹ Back</button></div>
+    <div class="head"><span class="badge" data-badge></span><h2>Make a sound</h2></div>
+    <button id="rec" class="rec">Record</button>
+    <div class="meter"><i id="lvl"></i></div>
+    <p id="recMsg" class="note" role="status" style="text-align:center">You get up to 7 seconds.</p>
+    <button id="pick" class="plain">Choose a sound from my phone</button>
+    <input id="file" type="file" accept="audio/*,.wav,.mp3,.m4a,.aif,.aiff" hidden>
+  </section>
+
+  <section id="edit" class="stack" hidden>
+    <div><button class="back" id="redo">‹ Start again</button></div>
+    <div class="head"><span class="badge" data-badge></span><h2>Trim it</h2></div>
+    <div id="wave" class="wave"><canvas id="cv"></canvas>
+      <div class="h" id="ha" role="slider" tabindex="0" aria-label="Start"></div><div class="h" id="hb" role="slider" tabindex="0" aria-label="End"></div></div>
+    <p id="len" class="note"></p>
+    <button id="hear" class="plain">Listen</button>
+    <label>Name<input id="name" type="text" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+    <button id="send" class="big">Put it on my FM-1</button>
+    <p id="sendMsg" class="note" role="alert"></p>
+  </section>
+
+  <section id="busy" class="stack" hidden>
+    <div class="head" style="margin-top:44px"><span class="badge" data-badge></span><h2 id="busyT">Sending…</h2></div>
+    <div class="bar"><i id="prog"></i></div>
+    <p id="busyMsg" class="note" role="status">Keep the cable plugged in.</p>
+    <button id="done" class="big" hidden>Swap another sound</button>
+  </section>
+</main>
+<script>
+/* The SLOOP editor protocol, the part Consort needs: framing, a request/response link, and backup objects
+   (which is how the theme and the songs travel). F0 7D 46 4C <cmd> <7-bit args> F7. */
+(function (g) {
+  "use strict";
+  const HDR = [0x7D, 0x46, 0x4C];
+  const CMD = { INFO: 1, SET: 3, DESC: 5, PROJECT: 9, SMP_BEGIN: 11, SMP_WRITE: 12, SMP_END: 13, SMP_ERASE: 14, SMP_INFO: 15,
+    TRACK: 27, TRACK_PARAM: 31, BK_LIST: 34, BK_GET: 35, BK_PUT: 36, LIVE: 77 };
+  const SMP = { RATE: 22050, DATA_OFF: 512, HDR_LEN: 32 + 16 * 28, MAX_DATA: 0x14000 - 512, MAX_ZONES: 16 };
+  const THEME_ID = 11;
+  /* A song as one file (SLOOP 2.7, the editor's "Export this song"): the loop, sections A-D and the
+     song order. Consort may add a top-level `samples` array (ids 32..35) when the user asks for it;
+     the upstream editor ignores unknown top-level fields, so the file still loads there. Those ids
+     must never go into `objects`: upstream rejects any object id other than 0 and 2..5. */
+  const SONGF = { FORMAT: "sloop-song", VERSION: 1, SECS: [2, 3, 4, 5], SAMPLES: [32, 33, 34, 35],
+    ORDER_OFF: 48, ORDER_LEN: 36, PER3: 0x50455233 };
+
+  function frame(cmd, args) {
+    args = args || [];
+    for (const b of args) if (!(Number.isInteger(b) && b >= 0 && b <= 0x7F)) throw new Error("bad data byte " + b);
+    return Uint8Array.from([0xF0, ...HDR, cmd & 0x7F, ...args, 0xF7]);
+  }
+  function unframe(d) {
+    d = Array.from(d);
+    if (d.length < 6 || d[0] !== 0xF0 || d[d.length - 1] !== 0xF7) return null;
+    if (d[1] !== HDR[0] || d[2] !== HDR[1] || d[3] !== HDR[2]) return null;
+    return { cmd: d[4], a: d.slice(5, d.length - 1) };
+  }
+
+  function u35enc(v) { v >>>= 0; return [0, 1, 2, 3, 4].map((k) => Math.floor(v / 2 ** (7 * k)) & 0x7F); }
+  function u35dec(r) { let v = 0; for (let k = 0; k < 5; k++) v += r.b() * 2 ** (7 * k); return v >>> 0; }
+  class Reader { constructor(a) { this.a = a; this.i = 0; } b() { return this.a[this.i++]; }
+    s() { let o = ""; for (;;) { const c = this.b(); if (!c) return o; o += String.fromCharCode(c); } } }
+
+  function pack7(b) {
+    const out = [];
+    for (let i = 0; i < b.length; i += 7) {
+      const grp = Array.from(b.slice(i, i + 7));
+      out.push(grp.reduce((m, x, j) => m | (((x >> 7) & 1) << j), 0));
+      for (const x of grp) out.push(x & 0x7F);
+    }
+    return out;
+  }
+  function unpack7(a) {
+    const out = [];
+    for (let i = 0; i < a.length; i += 8) {
+      const top = a[i];
+      for (let j = 0; j < 7 && i + 1 + j < a.length; j++) out.push(a[i + 1 + j] | (((top >> j) & 1) << 7));
+    }
+    return Uint8Array.from(out);
+  }
+
+  const CRC_TABLE = (() => {
+    const t = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; }
+    return t;
+  })();
+  function crc32(b) { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC_TABLE[(c ^ b[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+
+  class Link {
+    constructor(transport, timeout) {
+      this.t = transport;
+      this.timeout = timeout || 500;
+      this.q = [];
+      this.cur = null;
+      this.closed = false;
+    }
+    request(cmd, args, opt) {
+      opt = opt || {};
+      if (this.closed) return Promise.reject(new Error("closed"));
+      return new Promise((res, rej) => {
+        this.q.push({ cmd, args: args || [], res, rej, timeout: opt.timeout || this.timeout, retries: opt.retries == null ? 1 : opt.retries });
+        this._pump();
+      });
+    }
+    _pump() {
+      if (this.cur || this.closed || !this.q.length) return;
+      this.cur = this.q.shift();
+      this._fire();
+    }
+    _fire() {
+      const c = this.cur;
+      this.t.send(frame(c.cmd, c.args));
+      c.timer = setTimeout(() => {
+        if (this.cur !== c) return;
+        if (c.retries-- > 0) { this._fire(); return; }
+        this._finish(null, new Error("timeout (cmd " + c.cmd + ")"));
+      }, c.timeout);
+    }
+    _finish(val, err) {
+      const c = this.cur;
+      if (!c) return;
+      clearTimeout(c.timer);
+      this.cur = null;
+      if (err) c.rej(err); else c.res(val);
+      this._pump();
+    }
+    receive(bytes) {
+      const f = unframe(bytes);
+      if (!f) return null;
+      const c = this.cur;
+      if (c && f.cmd === c.cmd) { this._finish(f.a); return f; }
+      return f;
+    }
+    close() { this.closed = true; if (this.cur) this._finish(null, new Error("closed")); }
+  }
+
+  async function connect(transport) {
+    const link = new Link(transport);
+    transport.link = link;               /* the mock transport answers through it */
+    link.info = parseInfo(await link.request(CMD.INFO, [], { timeout: 500, retries: 3 }));
+    return link;
+  }
+
+  function parseList(a) {
+    const r = new Reader(a), rc = r.b(), n = r.b(), items = [];
+    for (let i = 0; i < n; i++) items.push({ id: r.b(), len: u35dec(r), crc: u35dec(r) });
+    return { rc, items };
+  }
+  function parseGet(a) {
+    const r = new Reader(a), id = r.b(), rc = r.b(), off = u35dec(r), count = r.b() | (r.b() << 7);
+    return { id, rc, off, count, data: unpack7(a.slice(r.i)) };
+  }
+  function parsePut(a) { const r = new Reader(a); return { op: r.b(), id: r.b(), rc: r.b() }; }
+
+  function v14(v) {
+    const u = Math.max(-8192, Math.min(8191, Math.round(v))) + 8192;
+    return [u & 0x7F, (u >> 7) & 0x7F];
+  }
+  async function setParam(link, scope, id, value) {
+    const a = await link.request(CMD.SET, [scope & 0x7F, ...pid(link, id), ...v14(value)], { timeout: 800, retries: 0 });
+    const r = new Reader(a);
+    return { scope: r.b(), id: r.b(), value: (r.b() | (r.b() << 7)) - 8192 };
+  }
+  /* INFO: version string, NENGINES, P_COUNT, G_COUNT, NSTEP, P_E0, the engine names, then (v3) NTRK
+     and (v5) the protocol version. P_COUNT is all a song/backup check needs (see bkDevFormat). */
+  function parseInfo(a) {
+    const r = new Reader(a);
+    const v = r.s(), wide = /optimist/i.test(v), w = () => wide ? r.b() | r.b() << 7 : r.b();
+    const o = { version: v, wide, nengines: r.b(), pcount: w(), gcount: w(), nstep: r.b(), pe0: w(),
+      protocol: 0, engines: [] };
+    for (let i = 0; i < o.nengines && r.i < a.length; i++) o.engines.push(r.s());
+    if (r.i < a.length) r.b();                       /* NTRK */
+    if (r.i < a.length) o.protocol = r.b();
+    return o;
+  }
+  async function info(link) {
+    return parseInfo(await link.request(CMD.INFO, [], { timeout: 1000, retries: 2 }));
+  }
+  /* DESC: scope, id -> fmt, range, label, unit, and (fmt 8) one name per enum value. */
+  const pid = (link, id) => link.info && link.info.wide ? [id & 0x7F, id >> 7 & 0x7F] : [id & 0x7F];
+  function parseDesc(a, wide) {
+    const r = new Reader(a), num = () => (r.b() | (r.b() << 7)) - 8192;
+    const o = { scope: r.b(), id: wide ? r.b() | r.b() << 7 : r.b(), fmt: r.b() };
+    o.min = num(); o.max = num(); o.def = num();
+    o.label = r.s(); o.unit = r.s(); o.names = [];
+    if (o.fmt === 8) while (r.i < a.length) o.names.push(r.s());
+    return o;
+  }
+  async function desc(link, scope, id) {
+    return parseDesc(await link.request(CMD.DESC, [scope & 0x7F, ...pid(link, id)], { timeout: 800, retries: 0 }), link.info && link.info.wide);
+  }
+  /* TRACK (v3): no args queries, an index (0..2 synth, 3 drums) selects. Either reply lists every
+     track: engine, preset, level, mute, armed. */
+  function parseTrack(a) {
+    const r = new Reader(a), sel = r.b(), n = r.b(), tracks = [];
+    for (let i = 0; i < n; i++) {
+      const engine = r.b(), preset = r.b(), level = (r.b() | (r.b() << 7)) - 8192;
+      tracks.push({ engine, preset, level, mute: r.b(), armed: r.b() });
+    }
+    return { selected: sel, tracks };
+  }
+  async function track(link, index) {
+    return parseTrack(await link.request(CMD.TRACK, index == null ? [] : [index & 3], { timeout: 800, retries: 0 }));
+  }
+  /* TRACK_PARAM (v4): one P_* of any track, without moving the selection. */
+  async function trackParam(link, trackIndex, id, value) {
+    const args = [trackIndex & 3, ...pid(link, id)];
+    if (value != null) args.push(...v14(value));
+    const r = new Reader(await link.request(CMD.TRACK_PARAM, args, { timeout: 800, retries: 0 }));
+    r.b(); r.b(); if (link.info && link.info.wide) r.b();
+    return (r.b() | (r.b() << 7)) - 8192;
+  }
+  /* G_ENGSEL is global id 20 on 2.6/2.7 and its DESC label is "ENG"; check that, then scan. */
+  async function findGlobal(link, nfo, label) {
+    if (!nfo || !nfo.gcount) return -1;
+    if (20 < nfo.gcount) {
+      try { if ((await desc(link, 1, 20)).label === label) return 20; } catch (e) { /* scan below */ }
+    }
+    for (let id = 0; id < nfo.gcount; id++) {
+      if (id === 20) continue;
+      try { if ((await desc(link, 1, id)).label === label) return id; } catch (e) { /* not this one */ }
+    }
+    return -1;
+  }
+  /* Put a user slot on a track, as the upstream editor's "Play this slot on track 1/2/3" and
+     "Use on the drum track": a synth track wants engine SAMPLE + SET = USRn, the drum track KIT =
+     USRn. The machine has one selected track, so the selection moves and is restored. */
+  async function useSlot(link, nfo, trackIndex, slotIndex) {
+    nfo = nfo || link.info;
+    if (!nfo || nfo.protocol < 3 || !nfo.pe0) throw new Error("tracks need SLOOP 2.0");
+    const cur = await track(link);
+    const want = Math.max(0, Math.min(3, trackIndex | 0));
+    const name = "USR" + (slotIndex + 1);
+    let sel = cur.selected;
+    const move = async (i) => { if (i !== sel) { await track(link, i); sel = i; } };
+    await move(want);
+    try {
+      const isDrum = want === 3;
+      if (!isDrum) {
+        const eng = nfo.engines && nfo.engines.indexOf("SAMPLE") >= 0 ? nfo.engines.indexOf("SAMPLE") : 4;
+        if (!cur.tracks[want] || cur.tracks[want].engine !== eng) {
+          const gid = await findGlobal(link, nfo, "ENG");
+          if (gid < 0) throw new Error("no ENG parameter");
+          await setParam(link, 1, gid, eng);          // SAMPLE, with its defaults
+        }
+      }
+      const d = await desc(link, 0, nfo.pe0);         // SET, or KIT on the drum track
+      const i = d.names.indexOf(name);
+      if (i < 0) throw new Error(name + " is not in " + d.label);
+      if (nfo.protocol >= 4) await trackParam(link, want, nfo.pe0, i);
+      else await setParam(link, 0, nfo.pe0, i);
+      return { track: want, value: i, kit: isDrum };
+    } finally {
+      await move(cur.selected);
+    }
+  }
+  /* a project object starts "FUN4" .. "FUN6" (low byte first); 0 when it is not a project */
+  const bkProjFormat = (d) => (d && d.length >= 4 && d[1] === 0x4E && d[2] === 0x55 && d[3] === 0x46 ? d[0] - 0x30 : 0);
+  /* the newest project format a device reads, from its INFO (SLOOP 2.6 has 71 parameters) */
+  const bkDevFormat = (nfo) => (nfo && nfo.pcount >= 71 ? 6 : nfo && nfo.pcount >= 61 ? 5 : 4);
+  /* "SLOOP 2.6" is at least 2.5.1, the firmware whose backups may predate the MIDI map object */
+  const bkFwAtLeast = (v, want) => {
+    const m = /(\d+)\.(\d+)(?:\.(\d+))?/.exec(String(v || ""));
+    if (!m) return false;
+    const a = [+m[1], +m[2], +(m[3] || 0)];
+    for (let i = 0; i < 3; i++) if (a[i] !== want[i]) return a[i] > want[i];
+    return true;
+  };
+
+  async function smpInfo(link) {
+    const a = await link.request(CMD.SMP_INFO, [], { timeout: 2000, retries: 0 });
+    const r = new Reader(a);
+    const o = { nslots: r.b(), slotKiB: r.b(), slots: [] };
+    for (let i = 0; i < o.nslots; i++) o.slots.push({ zones: r.b(), name: r.s(), kib: r.b() });
+    return o;
+  }
+  async function smpUpload(link, slot, hdr, data, progress) {
+    let a = await link.request(CMD.SMP_BEGIN, [slot & 0x7F], { timeout: 1000, retries: 0 });
+    if (a[1]) throw new Error("begin rc " + a[1]);
+    for (let off = 0; off < data.length; off += 256) {
+      const chunk = data.subarray(off, off + 256);
+      const at = SMP.DATA_OFF + off;
+      a = await link.request(CMD.SMP_WRITE,
+        [slot & 0x7F, at & 0x7F, (at >> 7) & 0x7F, (at >> 14) & 0x7F, ...pack7(chunk)],
+        { timeout: 1000, retries: 1 });
+      if (a[4]) throw new Error("write rc " + a[4]);
+      if (progress) progress(off + chunk.length, data.length);
+    }
+    a = await link.request(CMD.SMP_END, [slot & 0x7F, ...pack7(hdr)], { timeout: 2000, retries: 0 });
+    if (a[1]) throw new Error("end rc " + a[1]);
+    return true;
+  }
+  async function smpErase(link, slot) {
+    const a = await link.request(CMD.SMP_ERASE, [slot & 0x7F], { timeout: 2500, retries: 0 });
+    if (a[1]) throw new Error("erase rc " + a[1]);
+    return true;
+  }
+
+  async function project(link, op, slot) {
+    const a = await link.request(CMD.PROJECT, [op & 0x7F, slot & 3], { timeout: 4000, retries: 0 });
+    const r = new Reader(a);
+    return { op: r.b(), slot: r.b(), used: r.b(), busy: a.length > 3 && a[3] === 1 };
+  }
+  function live(link, op, ...args) {
+    return link.request(CMD.LIVE, [op & 0x7F, ...(args.length ? args : [0]).map((x) => x & 0x7F)],
+      { timeout: 800, retries: 0 });
+  }
+
+  /* a full backup: every object the FM-1 lists, in 256-byte reads, CRC checked */
+  async function backupCapture(link, progress) {
+    const L = parseList(await link.request(CMD.BK_LIST, [], { timeout: 5000, retries: 0 }));
+    if (L.rc) throw new Error("list rc " + L.rc);
+    const total = L.items.reduce((s, it) => s + it.len, 0);
+    const objects = [];
+    let done = 0;
+    for (const it of L.items) {
+      const data = new Uint8Array(it.len);
+      for (let off = 0; off < it.len; off += 256) {
+        const n = Math.min(256, it.len - off);
+        const g = parseGet(await link.request(CMD.BK_GET,
+          [it.id, ...u35enc(off), n & 0x7F, (n >> 7) & 0x7F], { timeout: 1500, retries: 2 }));
+        if (g.rc) throw new Error("get " + it.id + "+" + off + " rc " + g.rc);
+        data.set(g.data, off);
+        done += n;
+        if (progress) progress(done, total);
+      }
+      if (crc32(data) !== it.crc) throw new Error("object " + it.id + " CRC");
+      objects.push({ id: it.id, len: it.len, crc: it.crc, data: b64(data) });
+    }
+    return { format: "sloop-backup", version: 1, date: new Date().toISOString(), objects };
+  }
+  async function backupRestore(link, file, progress) {
+    const SAMPLES = [32, 33, 34, 35];
+    const RESTORE = [6, 7, 8, 9, 10, 11, 2, 3, 4, 5, 0, 1];
+    const m = new Map();
+    for (const o of file.objects || []) {
+      const d = unb64(o.data || "");
+      if (![...RESTORE, ...SAMPLES].includes(o.id)) throw new Error("object " + o.id + " unknown");
+      if (d.length !== o.len || crc32(d) !== (o.crc >>> 0)) throw new Error("object " + o.id + " damaged");
+      m.set(o.id, d);
+    }
+    if (!m.has(0) || !m.has(1)) throw new Error("incomplete backup");
+    // Refuse a backup made by a newer firmware before anything is written (upstream does the same).
+    const nfo = await info(link);
+    const newest = Math.max(0, ...[0, 2, 3, 4, 5].filter((id) => m.has(id)).map((id) => bkProjFormat(m.get(id))));
+    if (newest > bkDevFormat(nfo)) throw new Error("backup format " + newest + " > device " + bkDevFormat(nfo));
+    // A pre-2.6 backup has no MIDI map; upstream restores it to the defaults instead of leaving today's.
+    if (!m.has(10) && bkFwAtLeast(file.firmware, [2, 5, 1])) {
+      const d = new Uint8Array(40);
+      d.set([1, 2, 3, 10, 2], 32);
+      m.set(10, d);
+    }
+    let done = 0;
+    const total = [...m.values()].reduce((s, d) => s + d.length, 0) || 1;
+    for (const id of RESTORE) {
+      if (!m.has(id)) continue;
+      try {
+        await writeObject(link, id, m.get(id));
+      } catch (e) {
+        // A device before v9/v10/v11 has no object 8/9/10/11: its begin answers rc 5 (or rc 1). Skip it.
+        if ([8, 9, 10, 11].includes(id) && /begin rc [15]/.test(e.message)) continue;
+        throw e;
+      }
+      done += m.get(id).length;
+      if (progress) progress(done, total);
+    }
+    // The samples are not backup objects: they go through SMP (header + packed ADPCM), as upstream.
+    for (const id of SAMPLES) {
+      if (!m.has(id)) continue;
+      const k = id - 32, d = m.get(id);
+      if (!d.length) { await smpErase(link, k); continue; }
+      // subarray clamps: a header-only object uploads no audio and keeps the header, as upstream does.
+      const data = d.subarray(SMP.DATA_OFF);
+      await smpUpload(link, k, d.subarray(0, SMP.HDR_LEN), data, (n) => {
+        if (progress) progress(done + n, total);
+      });
+      done += data.length;
+      if (progress) progress(done, total);
+    }
+    return true;
+  }
+
+  /* one object, read whole from a BK_LIST item (the list already carries its length and CRC) */
+  async function readItem(link, it) {
+    // BK_GET takes at most 256 bytes per reply; a sample slot can be 80 KiB (a theme is 40 bytes).
+    const data = new Uint8Array(it.len);
+    for (let off = 0; off < it.len; off += 256) {
+      const n = Math.min(256, it.len - off);
+      const g = parseGet(await link.request(CMD.BK_GET,
+        [it.id, ...u35enc(off), n & 0x7F, (n >> 7) & 0x7F], { timeout: 1500, retries: 2 }));
+      if (g.rc) throw new Error("get " + it.id + "+" + off + " rc " + g.rc);
+      if (g.data.length !== n) throw new Error("get " + it.id + "+" + off + ": " + g.data.length + " bytes");
+      data.set(g.data, off);
+    }
+    if (crc32(data) !== (it.crc >>> 0)) throw new Error("object " + it.id + " CRC");
+    return data;
+  }
+  async function readObject(link, id) {
+    const L = parseList(await link.request(CMD.BK_LIST, [], { timeout: 5000, retries: 0 }));
+    if (L.rc) throw new Error("list rc " + L.rc);
+    const it = L.items.find((x) => x.id === id);
+    if (!it) return null;
+    return readItem(link, it);
+  }
+  async function writeObject(link, id, bytes) {
+    bytes = Uint8Array.from(bytes);
+    let r = parsePut(await link.request(CMD.BK_PUT,
+      [0, id, ...u35enc(bytes.length), ...u35enc(crc32(bytes))], { timeout: 1500, retries: 1 }));
+    if (r.rc) throw new Error("begin rc " + r.rc);
+    for (let off = 0; off < bytes.length; off += 256) {
+      r = parsePut(await link.request(CMD.BK_PUT,
+        [1, id, ...u35enc(off), ...pack7(bytes.subarray(off, off + 256))], { timeout: 1500, retries: 1 }));
+      if (r.rc) throw new Error("data rc " + r.rc);
+    }
+    r = parsePut(await link.request(CMD.BK_PUT, [2, id], { timeout: 5000, retries: 0 }));
+    if (r.rc) throw new Error("commit rc " + r.rc);
+  }
+
+  /* ---- songs as one file (SLOOP 2.7): format "sloop-song" ----
+     {format, version, name, firmware, date, order: base64(36) | null,
+      objects: [{id, len, crc, data: base64}],
+      samples?: [{id, len, crc, data: base64}]}   ids: 0 the loop, 2..5 sections A-D; 32..35 USR1-4.
+     `samples` is a Consort extension and is absent from a canonical upstream export. Keeping it out of
+     `objects` is what lets the upstream editor load the file (it ignores unknown top-level keys). */
+  function songObjects(file) {
+    if (!file || file.format !== SONGF.FORMAT || !(file.version >= 1) || !Array.isArray(file.objects))
+      throw new Error("not a SLOOP song");
+    const m = new Map();
+    for (const o of file.objects) {
+      const d = unb64(o.data || "");
+      if (!(o.id === 0 || SONGF.SECS.includes(o.id))) throw new Error("object " + o.id + " unknown");
+      if (d.length !== o.len || crc32(d) !== (o.crc >>> 0)) throw new Error("object " + o.id + " damaged");
+      m.set(o.id, d);
+    }
+    if (!m.has(0)) throw new Error("no loop");
+    const order = file.order ? unb64(file.order) : null;
+    if (order && order.length !== SONGF.ORDER_LEN) throw new Error("bad song order");
+    let samples = null;
+    if (file.samples != null) {
+      if (!Array.isArray(file.samples)) throw new Error("samples: not a list");
+      samples = new Map();
+      for (const o of file.samples) {
+        const d = unb64(o && o.data || "");
+        if (!o || !SONGF.SAMPLES.includes(o.id)) throw new Error("sample " + (o && o.id) + " unknown");
+        if (samples.has(o.id)) throw new Error("sample " + o.id + " twice");
+        if (d.length !== o.len || crc32(d) !== (o.crc >>> 0)) throw new Error("sample " + o.id + " damaged");
+        samples.set(o.id, d);
+      }
+    }
+    return { objects: m, order, samples };
+  }
+  async function songCapture(link, name, progress, withSamples) {
+    const L = parseList(await link.request(CMD.BK_LIST, [], { timeout: 5000, retries: 0 }));
+    if (L.rc) throw new Error("list rc " + L.rc);
+    const items = L.items.filter((it) => it.id === 0 || it.id === 1
+      || (SONGF.SECS.includes(it.id) && it.len)
+      || (withSamples && SONGF.SAMPLES.includes(it.id)));
+    // A slot the firmware does not list is an empty slot; record it so loading the file clears it.
+    if (withSamples) for (const id of SONGF.SAMPLES) {
+      if (!items.some((it) => it.id === id)) items.push({ id, len: 0, crc: 0 });
+    }
+    const total = items.reduce((s, it) => s + it.len, 0) || 1, objects = [], samples = [];
+    let done = 0, order = null;
+    for (const it of items) {
+      const d = it.len ? await readItem(link, it) : new Uint8Array(0);
+      done += it.len;
+      if (progress) progress(done, total);
+      if (it.id === 1) {
+        // The song order lives in the settings object (arr_config_t); keep the 36 bytes, not the settings.
+        if (d.length >= SONGF.ORDER_OFF + SONGF.ORDER_LEN
+            && ((d[0] | (d[1] << 8) | (d[2] << 16) | (d[3] << 24)) >>> 0) === SONGF.PER3)
+          order = d.slice(SONGF.ORDER_OFF, SONGF.ORDER_OFF + SONGF.ORDER_LEN);
+        continue;
+      }
+      const o = { id: it.id, len: it.len, crc: it.crc, data: b64(d) };
+      if (SONGF.SAMPLES.includes(it.id)) samples.push(o);
+      else objects.push(o);
+    }
+    const nfo = await info(link);
+    const out = { format: SONGF.FORMAT, version: SONGF.VERSION, name: String(name || "").slice(0, 40),
+      firmware: nfo.version, date: new Date().toISOString(),
+      order: order ? b64(order) : null, objects };
+    if (withSamples) out.samples = samples;
+    return out;
+  }
+  async function songLoad(link, file, progress) {
+    const { objects: m, order, samples } = songObjects(file);
+    const nfo = await info(link);
+    const newest = Math.max(0, ...[...m.values()].map(bkProjFormat));
+    if (newest > bkDevFormat(nfo)) throw new Error("song format " + newest + " > device " + bkDevFormat(nfo));
+    const total = [...m.values()].reduce((s, d) => s + d.length, 0)
+      + (samples ? [...samples.values()].reduce((s, d) => s + d.length, 0) : 0) || 1;
+    let done = 0;
+    const step = (n) => { done += n; if (progress) progress(done, total); };
+    // The four sections first (an absent one clears that slot), then the loop, as the editor does.
+    for (const id of SONGF.SECS) {
+      const d = m.get(id) || new Uint8Array(0);
+      await writeObject(link, id, d);
+      step(d.length);
+    }
+    await writeObject(link, 0, m.get(0));
+    step(m.get(0).length);
+    if (order) {
+      // Splice the song order into the device's own settings object, so its colours and calibration stay.
+      const L = parseList(await link.request(CMD.BK_LIST, [], { timeout: 5000, retries: 0 }));
+      const it = L.rc ? null : L.items.find((x) => x.id === 1);
+      if (!it) throw new Error("settings unavailable");
+      const s = await readItem(link, it);
+      if (s.length >= SONGF.ORDER_OFF + SONGF.ORDER_LEN
+          && ((s[0] | (s[1] << 8) | (s[2] << 16) | (s[3] << 24)) >>> 0) === SONGF.PER3) {
+        s.set(order, SONGF.ORDER_OFF);
+        await writeObject(link, 1, s);
+      }
+    }
+    // Samples last: the song is already on the machine if a slot write fails. Compare CRCs first, so
+    // loading a song whose slots did not change does not rewrite the flash.
+    if (samples && samples.size) {
+      let list;
+      try {
+        const L = parseList(await link.request(CMD.BK_LIST, [], { timeout: 5000, retries: 0 }));
+        if (L.rc) throw new Error("list rc " + L.rc);
+        list = L.items;
+      } catch (e) { e.sampleStage = true; throw e; }
+      for (const id of SONGF.SAMPLES) {
+        if (!samples.has(id)) continue;                 // a slot this file says nothing about stays as it is
+        const d = samples.get(id), slot = id - SONGF.SAMPLES[0];
+        const it = list.find((x) => x.id === id);
+        try {
+          if (!d.length) {
+            if (it && it.len) await smpErase(link, slot);
+            continue;
+          }
+          if (it && it.len === d.length && (it.crc >>> 0) === crc32(d)) { step(d.length); continue; }
+          const data = d.subarray(SMP.DATA_OFF);
+          let sent = 0;
+          await smpUpload(link, slot, d.subarray(0, SMP.HDR_LEN), data, (n) => { step(n - sent); sent = n; });
+          if (d.length > sent) step(d.length - sent);   // the header, or a header-only object
+        } catch (e) { e.sampleStage = true; throw e; }
+      }
+    }
+    return true;
+  }
+  /* The library keeps one full file (with samples). These make the shapes offered when sharing;
+     the file on disk is never modified. */
+  function songVariant(file, withSamples) {
+    const out = {};
+    for (const k of Object.keys(file)) if (k !== "samples" || withSamples) out[k] = file[k];
+    return out;
+  }
+  function songPlaylist(file) {
+    return { format: "sloop-playlist", version: 1, name: String(file.name || "").slice(0, 40),
+      date: file.date || new Date().toISOString(), songs: [file] };
+  }
+
+  /* ---- themes: 40 bytes, THM2 (or 36-byte THM1) ---- */
+  function rgb565(v) {
+    const r = (v >> 11) & 31, gg = (v >> 5) & 63, b = v & 31;
+    const h = (x) => Math.round(x).toString(16).padStart(2, "0");
+    return "#" + h(r * 255 / 31) + h(gg * 255 / 63) + h(b * 255 / 31);
+  }
+  function decodeTheme(bytes) {
+    if (!bytes || (bytes.length !== 40 && bytes.length !== 36)) return null;
+    const d = Uint8Array.from(bytes), w = new DataView(d.buffer, d.byteOffset, d.byteLength);
+    const magic = w.getUint32(0, true);
+    if (magic !== 0x324D4854 && magic !== 0x314D4854) return null;
+    const v1 = magic === 0x314D4854;
+    if (v1 ? w.getUint32(32, true) !== crc32(d.subarray(0, 32)) : w.getUint32(36, true) !== crc32(d.subarray(0, 36))) return null;
+    let name = "";
+    for (let i = 4; i < 12; i++) { const c = d[i]; if (!c) break; name += String.fromCharCode(c); }
+    const c = [], trk = [];
+    for (let k = 0; k < 5; k++) c.push(rgb565(w.getUint16(12 + 2 * k, true)));
+    for (let k = 0; k < 4; k++) trk.push(rgb565(w.getUint16(22 + 2 * k, true)));
+    const bg = rgb565(w.getUint16(30, true));
+    const hi = v1 ? "#ffffff" : rgb565(w.getUint16(32, true));
+    return { name: name.trim(), c, trk, bg, hi, bytes: Array.from(d) };
+  }
+  function to565(hex) {
+    const m = /^#?([0-9a-f]{6})$/i.exec(hex || "");
+    if (!m) return 0;
+    const n = parseInt(m[1], 16);
+    return ((Math.round(((n >> 16) & 255) * 31 / 255) & 31) << 11)
+      | ((Math.round(((n >> 8) & 255) * 63 / 255) & 63) << 5)
+      | (Math.round((n & 255) * 31 / 255) & 31);
+  }
+  function encodeTheme(t) {
+    const d = new Uint8Array(40), w = new DataView(d.buffer);
+    w.setUint32(0, 0x324D4854, true);
+    const nm = String(t.name || "THEME").slice(0, 7).toUpperCase();
+    for (let i = 0; i < nm.length; i++) d[4 + i] = nm.charCodeAt(i) & 0x7F;
+    (t.c || []).slice(0, 5).forEach((x, k) => w.setUint16(12 + 2 * k, to565(x), true));
+    (t.trk || []).slice(0, 4).forEach((x, k) => w.setUint16(22 + 2 * k, to565(x), true));
+    w.setUint16(30, to565(t.bg || "#000000"), true);
+    w.setUint16(32, to565(t.hi || "#ffffff"), true);
+    w.setUint32(36, crc32(d.subarray(0, 36)), true);
+    return d;
+  }
+  function b64(bytes) {
+    let s = "";
+    for (const b of bytes) s += String.fromCharCode(b);
+    return btoa(s);
+  }
+  function unb64(str) {
+    const s = atob(String(str || "").trim());
+    return Uint8Array.from(s, (ch) => ch.charCodeAt(0));
+  }
+  function shareCode(bytes) { return "SLOOP-THEME-1:" + b64(bytes); }
+
+  g.Sloop = {
+    CMD, THEME_ID, SONGF, frame, unframe, pack7, unpack7, u35enc, crc32, Link, connect,
+    parseInfo, info, bkProjFormat, bkDevFormat, bkFwAtLeast,
+    readObject, writeObject, project, live, backupCapture, backupRestore, setParam, desc, track, trackParam, useSlot, findGlobal,
+    smpInfo, smpUpload, smpErase, SMP,
+    songObjects, songCapture, songLoad, songVariant, songPlaylist,
+    readTheme: (link) => readObject(link, THEME_ID),
+    writeTheme: (link, bytes) => writeObject(link, THEME_ID, bytes),
+    decodeTheme, encodeTheme, shareCode, b64, unb64
+  };
+})(window);
+
+</script>
+<script>
+(() => {
+"use strict";
+const $ = (id) => document.getElementById(id), S = Sloop, R = S.SMP.RATE;
+const MAXN = S.SMP.MAX_DATA * 2, MAXSEC = MAXN / R, ROOT = 60, FILE_SEC = 60;
+let link = null, transport = null, ports = null, slots = null, cur = 0, live = -1, take = null, busy = false, wantName = "";
+
+/* ---------- screens ---------- */
+function show(id) {
+  for (const s of ["home", "sounds", "choice", "make", "edit", "busy"]) $(s).hidden = s !== id;
+  document.querySelectorAll("[data-badge]").forEach((b) => { b.textContent = cur + 1; b.className = "badge c" + cur; });
+  $("busy").className = "stack c" + cur;
+  scrollTo(0, 0);
+}
+function message(title, text) {
+  $("msg").hidden = !title; $("msg").replaceChildren();
+  if (title) { const b = document.createElement("b"); b.textContent = title; $("msg").append(b, text || ""); }
+}
+function paint() {
+  $("chip").textContent = link ? "Connected" : "Not plugged in";
+  $("chip").classList.toggle("on", !!link);
+  $("connect").hidden = !!link; $("more").hidden = !link;
+  $("fw").textContent = link ? "Connected to " + link.info.version + "." : "";
+  $("pads").replaceChildren(...[0, 1, 2].map((i) => {
+    const s = slots && slots[i], b = document.createElement("button");
+    b.className = "pad c" + i + (live === i ? " live" : "");
+    const part = (c, t) => { const e = document.createElement("span"); e.className = c; e.textContent = t; return e; };
+    const w = document.createElement("span"); w.style.minWidth = 0; w.style.display = "grid";
+    w.append(part("t", s && s.zones ? s.name : slots ? "Empty" : "Button " + (i + 1)),
+      part("s", live === i ? "On the keys now" : s && s.zones ? "Tap to play" : "Tap to add a sound"));
+    b.append(part("n", i + 1), w);
+    b.onclick = () => { cur = i; if (s && s.zones) { $("choiceName").textContent = s.name; $("choiceMsg").textContent = ""; show("choice"); } else openMake(); };
+    return b;
+  }));
+}
+
+/* ---------- FM-1 connection ---------- */
+const NAME = /fm-?1|felucca|sloop|h.gelton/i, IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+function drop() {
+  if (link) link.close();
+  if (ports) ports.input.onmidimessage = null;
+  link = null; transport = null; ports = null; slots = null; live = -1; bank = null;
+}
+async function connect() {
+  message();
+  if (!navigator.requestMIDIAccess) {
+    message("This browser can't talk to an FM-1", IOS ? "Open this page in the MIDIWeb Browser app. A grown-up can find the link below." : "Open this page in Chrome. You can still make sounds here.");
+    return;
+  }
+  $("connect").disabled = true; $("connect").textContent = "Looking…";
+  try {
+    let access;
+    try { access = await navigator.requestMIDIAccess({ sysex: true }); }
+    catch (e) { message("MIDI is switched off", "Tap Connect again and choose Allow."); return; }
+    const pickPort = (m) => { const a = [...m.values()].filter((p) => !/through/i.test(p.name || "")); return a.find((p) => NAME.test(p.name || "")) || a[0]; };
+    const input = pickPort(access.inputs), output = pickPort(access.outputs);
+    if (!input || !output) { message("I can't see your FM-1", "Turn it on, plug in the cable, then tap Connect."); return; }
+    drop();
+    let buf = [];
+    const t = { send: (b) => output.send(b) };
+    input.onmidimessage = (e) => {               /* put split SysEx messages back together */
+      for (const x of e.data) {
+        if (x === 0xF0) buf = [x];
+        else if (x >= 0xF8) continue;
+        else if (buf.length) { buf.push(x); if (x === 0xF7) { if (t.link) t.link.receive(buf); buf = []; } }
+      }
+    };
+    ports = { input, output }; transport = t;
+    access.onstatechange = (e) => {
+      if (e.port.state === "disconnected" && ports && (e.port.id === ports.input.id || e.port.id === ports.output.id)) {
+        drop(); if (!busy) { paint(); editState(); if (!$("sounds").hidden) { file = null; show("home"); } }
+      }
+    };
+    let l;
+    try {
+      l = await S.connect(t);
+      if (l.info.protocol < 4 || !l.info.engines.includes("SAMPLE")) throw new Error("old");
+      const inf = await S.smpInfo(l);
+      if (inf.nslots < 3) throw new Error("old");
+      slots = inf.slots; link = l;
+    } catch (e) {
+      drop(); message("Your FM-1 needs setting up", "It didn't answer as SLOOP. Ask a grown-up to look at the steps below.");
+    }
+  } finally { $("connect").disabled = false; $("connect").textContent = "Connect my FM-1"; paint(); editState(); }
+}
+async function putOnKeys(i) {
+  await S.useSlot(link, link.info, 0, i);         /* track 1 plays this slot */
+  await S.track(link, 0);                         /* and the keys play track 1 */
+  live = i;
+}
+
+/* ---------- audio ---------- */
+let ac = null, playing = null, recorder = null, raf = 0, stopTimer = 0, recTok = 0;
+function audio() { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); return ac; }
+function stopPlay() { if (playing) { playing.onended = null; try { playing.stop(); } catch (e) {} playing = null; } $("hear").textContent = "Listen"; }
+function stopRec(discard) {
+  if (discard) recTok++;
+  if (recorder && recorder.state !== "inactive") recorder.stop();
+}
+function recIdle(text) {
+  cancelAnimationFrame(raf); clearTimeout(stopTimer); recorder = null;
+  $("rec").classList.remove("go"); $("rec").textContent = "Record"; $("rec").disabled = false; $("lvl").style.width = 0;
+  $("recMsg").textContent = text || "You get up to 7 seconds.";
+}
+function openMake() { recIdle(); show("make"); }
+async function record() {
+  if (recorder) { stopRec(); return; }
+  const a = audio(), tok = ++recTok; let st;
+  $("rec").disabled = true;
+  try { st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); }
+  catch (e) { if (tok === recTok) recIdle("The microphone is off. Allow it, or choose a sound from your phone."); return; }
+  const end = () => st.getTracks().forEach((t) => t.stop());
+  if (tok !== recTok) { end(); return; }
+  const chunks = [], an = a.createAnalyser(), d = new Float32Array(1024), src = a.createMediaStreamSource(st);
+  an.fftSize = 1024; src.connect(an);
+  const rec = recorder = new MediaRecorder(st);
+  rec.ondataavailable = (e) => chunks.push(e.data);
+  rec.onstop = async () => {
+    end(); src.disconnect();
+    if (tok !== recTok) return;
+    recIdle("One moment…");
+    try { await load(await new Blob(chunks, { type: rec.mimeType }).arrayBuffer(), "SOUND " + (cur + 1), tok); }
+    catch (e) { if (tok === recTok) recIdle("That didn't record. Try again."); }
+  };
+  rec.start();
+  const t0 = performance.now();
+  $("rec").disabled = false; $("rec").classList.add("go"); $("rec").textContent = "Stop";
+  stopTimer = setTimeout(() => stopRec(), (MAXSEC - 0.05) * 1000);
+  (function tick() {
+    an.getFloatTimeDomainData(d);
+    let m = 0; for (const v of d) m = Math.max(m, Math.abs(v));
+    $("lvl").style.width = Math.min(100, Math.sqrt(m) * 100) + "%";
+    $("recMsg").textContent = Math.max(0, Math.ceil(MAXSEC - (performance.now() - t0) / 1000)) + " seconds left";
+    raf = requestAnimationFrame(tick);
+  })();
+}
+async function load(ab, name, tok) {
+  const b = await audio().decodeAudioData(ab);
+  if (tok !== recTok) return;
+  const n = Math.min(b.length, Math.floor(FILE_SEC * b.sampleRate)), x = new Float32Array(n);
+  for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); for (let i = 0; i < n; i++) x[i] += d[i] / b.numberOfChannels; }
+  let pk = 0; for (const v of x) pk = Math.max(pk, Math.abs(v));
+  if (pk < 0.003) { recIdle("I couldn't hear anything. Try again, a bit louder."); return; }
+  const th = pk * 0.05; let s = 0, e = n - 1;                      /* cut the quiet off both ends */
+  while (s < n && Math.abs(x[s]) < th) s++;
+  while (e > s && Math.abs(x[e]) < th) e--;
+  s = Math.max(0, s - 0.01 * b.sampleRate) / n; e = Math.min(n, e + 0.08 * b.sampleRate) / n;
+  take = { x, rate: b.sampleRate, sec: n / b.sampleRate, a: s, b: e, pk };
+  take.max = (MAXSEC - 0.01) / take.sec; take.b = Math.min(e, s + take.max);
+  take.min = Math.min(1, 0.05 / take.sec); if (take.b - take.a < take.min) { take.a = Math.max(0, take.b - take.min); take.b = take.a + take.min; }
+  recIdle(); $("name").value = clean(name); show("edit"); drawWave(); editState();
+}
+const clean = (s) => String(s || "").normalize("NFKD").replace(/[^ -~]/g, "").toUpperCase().trim().slice(0, 8).trim();
+
+/* ---------- trim ---------- */
+function drawWave() {
+  const c = $("cv"), w = c.clientWidth, h = c.clientHeight, dpr = devicePixelRatio || 1, g = c.getContext("2d");
+  c.width = w * dpr; c.height = h * dpr; g.scale(dpr, dpr);
+  const { x, a, b, pk } = take, bars = Math.floor(w / 5), step = x.length / bars, col = getComputedStyle($("edit").querySelector(".badge")).backgroundColor;
+  for (let i = 0; i < bars; i++) {
+    let m = 0; for (let k = Math.floor(i * step); k < (i + 1) * step && k < x.length; k++) m = Math.max(m, Math.abs(x[k]));
+    const u = (i + .5) / bars, bh = Math.max(3, m / pk * (h - 28));
+    g.fillStyle = u >= a && u <= b ? col : "#d5d8ee"; g.fillRect(i * 5 + 1, (h - bh) / 2, 3, bh);
+  }
+  $("ha").style.left = a * 100 + "%"; $("hb").style.left = b * 100 + "%";
+  const sec = (v) => (v * take.sec).toFixed(1);
+  for (const [el, v] of [[$("ha"), a], [$("hb"), b]]) { el.setAttribute("aria-valuemin", 0); el.setAttribute("aria-valuemax", sec(1)); el.setAttribute("aria-valuenow", sec(v)); el.setAttribute("aria-valuetext", sec(v) + " seconds"); }
+  $("len").textContent = sec(b - a) + " seconds. Drag the ends to trim" + (take.max < 1 ? ", or drag the middle to pick a different part." : ".");
+}
+function move(kind, a0, b0, d) {
+  const t = take, lim = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  if (kind === "a") { t.a = lim(a0 + d, 0, b0 - t.min); t.b = Math.min(b0, t.a + t.max); }
+  else if (kind === "b") { t.b = lim(b0 + d, a0 + t.min, 1); t.a = Math.max(a0, t.b - t.max); }
+  else { const k = lim(d, -a0, 1 - b0); t.a = a0 + k; t.b = b0 + k; }
+  stopPlay(); drawWave();
+}
+$("wave").addEventListener("pointerdown", (e) => {
+  if (!take) return;
+  const w = $("wave").getBoundingClientRect(), u = (e.clientX - w.left) / w.width, near = 26 / w.width;
+  const da = Math.abs(u - take.a), db = Math.abs(u - take.b);
+  const kind = Math.min(da, db) < near ? (da < db || (da === db && u < take.a) ? "a" : "b") : u > take.a && u < take.b ? "m" : da < db ? "a" : "b";
+  const a0 = take.a, b0 = take.b, x0 = e.clientX;
+  $("wave").setPointerCapture(e.pointerId);
+  const mv = (ev) => move(kind, a0, b0, (ev.clientX - x0) / w.width);
+  const up = () => { $("wave").removeEventListener("pointermove", mv); $("wave").removeEventListener("pointerup", up); $("wave").removeEventListener("pointercancel", up); };
+  $("wave").addEventListener("pointermove", mv); $("wave").addEventListener("pointerup", up); $("wave").addEventListener("pointercancel", up);
+});
+for (const [id, k] of [["ha", "a"], ["hb", "b"]]) $(id).addEventListener("keydown", (e) => {
+  const d = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
+  if (d) { e.preventDefault(); move(k, take.a, take.b, d * 0.05 / take.sec); }
+});
+function cut() {                                   /* the chosen part, loud, with soft edges */
+  const x = take.x.slice(Math.floor(take.a * take.x.length), Math.ceil(take.b * take.x.length));
+  let pk = 0; for (const v of x) pk = Math.max(pk, Math.abs(v));
+  const g = pk > 0.001 ? Math.min(30, 0.95 / pk) : 1, f = Math.min(x.length >> 2, Math.round(take.rate * 0.004));
+  for (let i = 0; i < x.length; i++) x[i] *= g * Math.min(1, i / f, (x.length - 1 - i) / f);
+  return x;
+}
+$("hear").onclick = () => {
+  if (playing) { stopPlay(); return; }
+  const a = audio(), x = cut(), b = a.createBuffer(1, x.length, take.rate); b.copyToChannel(x, 0);
+  playing = a.createBufferSource(); playing.buffer = b; playing.connect(a.destination); playing.onended = stopPlay; playing.start();
+  $("hear").textContent = "Stop";
+};
+
+/* ---------- sending ---------- */
+const SMPC = S.SMP, slotName = (x) => clean(x) || "SAMPLE", T = () => "too long";
+  const IMA_STEP = [7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88,
+    97, 107, 118, 130, 143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658,
+    724, 796, 876, 963, 1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024, 3327, 3660,
+    4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845, 8630, 9493, 10442, 11487, 12635, 13899, 15289, 16818,
+    18500, 20350, 22385, 24623, 27086, 29794, 32767];
+  const IMA_IDX = [-1, -1, -1, -1, 2, 4, 6, 8];
+  function imaEncode(x, loopStart) {
+    let pred = 0, idx = 0, st = { pred: 0, idx: 0 };
+    const nib = new Uint8Array(x.length + (x.length & 1));
+    for (let n = 0; n < x.length; n++) {
+      if (n === loopStart) st = { pred, idx };
+      const step = IMA_STEP[idx];
+      let diff = x[n] - pred, code = 0;
+      if (diff < 0) { code = 8; diff = -diff; }
+      let vd = step >> 3;
+      if (diff >= step) { code |= 4; diff -= step; vd += step; }
+      if (diff >= step >> 1) { code |= 2; diff -= step >> 1; vd += step >> 1; }
+      if (diff >= step >> 2) { code |= 1; vd += step >> 2; }
+      pred = Math.max(-32768, Math.min(32767, code & 8 ? pred - vd : pred + vd));
+      idx = Math.max(0, Math.min(88, idx + IMA_IDX[code & 7]));
+      nib[n] = code;
+    }
+    const out = new Uint8Array(nib.length >> 1);
+    for (let k = 0; k < nib.length; k += 2) out[k >> 1] = nib[k] | (nib[k + 1] << 4);
+    return { data: out, pred: st.pred, idx: st.idx };
+  }
+  function keySplit(roots) {
+    const r = roots.slice().sort((a, b) => a - b), n = r.length;
+    return r.map((x, j) => [j ? ((r[j - 1] + x) >> 1) + 1 : 0, j === n - 1 ? 127 : (x + r[j + 1]) >> 1]);
+  }
+  function buildSlot(name, zones) {
+    const parts = [], zs = zones.map((z) => ({
+      s: z.s, root: z.root | 0, lo: z.lo, hi: z.hi,
+      looped: z.loop ? 2 : 0, ls: z.ls, le: z.le
+    })).sort((a, b) => a.root - b.root);
+    if (!zs.length || zs.length > SMPC.MAX_ZONES) throw new Error("1.." + SMPC.MAX_ZONES + " zones");
+    const split = keySplit(zs.map((z) => z.root));
+    let len = 0;
+    zs.forEach((z, j) => {
+      if (z.lo == null || z.hi == null) { z.lo = split[j][0]; z.hi = split[j][1]; }
+      z.lo = Math.max(0, Math.min(127, z.lo | 0));
+      z.hi = Math.max(z.lo, Math.min(127, z.hi | 0));
+      z.le = z.le == null ? z.s.length - 1 : Math.max(0, Math.min(z.s.length - 1, z.le | 0));
+      z.ls = z.ls == null ? 0 : Math.max(0, Math.min(z.le, z.ls | 0));
+      const e = imaEncode(z.s, z.ls);
+      z.data = e.data; z.pred = e.pred; z.idx = e.idx;
+      z.n = z.s.length;
+      z.off = len;
+      parts.push(e.data);
+      len += e.data.length;
+    });
+    if (len > SMPC.MAX_DATA) throw new Error(T("smp.tooLong"));
+    const data = new Uint8Array(len);
+    let o = 0;
+    for (const p of parts) { data.set(p, o); o += p.length; }
+    const hdr = new Uint8Array(SMPC.HDR_LEN), v = new DataView(hdr.buffer);
+    v.setUint32(0, 0x504D5346, true);
+    v.setUint16(4, 1, true);
+    hdr[6] = zs.length;
+    const nm = slotName(name);
+    for (let i = 0; i < nm.length; i++) hdr[8 + i] = nm.charCodeAt(i);
+    v.setUint32(16, len, true);
+    v.setUint32(20, Sloop.crc32(data), true);
+    const rate = Math.round(SMPC.RATE / 44100 * 65536);
+    zs.forEach((z, j) => {
+      const b = 32 + j * 28;
+      [z.off, z.n, z.ls, z.le, rate].forEach((x, k) => v.setUint32(b + k * 4, x >>> 0, true));
+      v.setInt16(b + 20, z.root * 16, true);
+      v.setInt16(b + 22, z.pred, true);        // decoder state at the loop start
+      hdr[b + 24] = z.idx;
+      hdr[b + 25] = z.lo;
+      hdr[b + 26] = z.hi;
+      hdr[b + 27] = z.looped;
+    });
+    return { hdr, data };
+  }
+  function resample(x, from, to) {
+    if (from === to) return x;
+    let v = x;
+    if (from > to) {
+      const k = Math.max(1, Math.round(from / to));
+      if (k === 2) {
+        const o = new Float32Array(v.length);
+        for (let i = 0; i < v.length - 1; i++) o[i] = (v[i] + v[i + 1]) / 2;
+        if (v.length) o[v.length - 1] = v[v.length - 1] / 2;
+        v = o;
+      } else if (k > 1) {
+        const o = new Float32Array(Math.max(0, v.length - k + 1));
+        for (let i = 0; i < o.length; i++) {
+          let s = 0;
+          for (let j = 0; j < k; j++) s += v[i + j];
+          o[i] = s / k;
+        }
+        v = o;
+      }
+    }
+    const step = from / to, last = v.length - 1, out = [];
+    for (let p = 0; p < last; p += step) {
+      const i = Math.floor(p), f = p - i;
+      out.push(v[i] * (1 - f) + v[i + 1] * f);
+    }
+    return new Float32Array(out);
+  }
+  function slotPcm(x, rate) {
+    const out = resample(x, rate, SMPC.RATE), max = SMPC.MAX_DATA * 2;
+    return out.length > max ? out.subarray(0, max) : out;
+  }
+  function toInt16(x) {
+    const o = new Int16Array(x.length);
+    for (let i = 0; i < x.length; i++) {
+      const v = Math.max(-1, Math.min(1, x[i]));
+      o[i] = v < 0 ? v * 32768 : v * 32767;
+    }
+    return o;
+  }
+
+/* DX7 file reader from the SLOOP web editor, GPL-3.0 */
+const FM6 = (() => {
+  /* per operator byte: name, highest value; then the voice bytes */
+  const OP = [["R1", 99], ["R2", 99], ["R3", 99], ["R4", 99], ["L1", 99], ["L2", 99], ["L3", 99], ["L4", 99],
+    ["BP", 99], ["LD", 99], ["RD", 99], ["LC", 3], ["RC", 3], ["RS", 7], ["AMS", 3], ["KVS", 7], ["OL", 99],
+    ["MODE", 1], ["FC", 31], ["FF", 99], ["DET", 14]];
+  const VOICE = [["PR1", 99], ["PR2", 99], ["PR3", 99], ["PR4", 99], ["PL1", 99], ["PL2", 99], ["PL3", 99], ["PL4", 99],
+    ["ALG", 31], ["FB", 7], ["OKS", 1], ["LFS", 99], ["LFD", 99], ["LPMD", 99], ["LAMD", 99], ["LKS", 1], ["LFW", 5],
+    ["LPMS", 7], ["TRNSP", 48]];
+  const OPI = Object.fromEntries(OP.map(([n], i) => [n, i])), VI = Object.fromEntries(VOICE.map(([n], i) => [n, 126 + i]));
+  const NAME = 145, SIZE = 155, PACKED = 128;
+  const max = (i) => (i < 126 ? OP[i % 21][1] : i < NAME ? VOICE[i - 126][1] : 126);
+  /* byte i of operator n (1..6) */
+  const at = (n, field) => (6 - n) * 21 + OPI[field];
+  function sanitize(v) {
+    const o = Uint8Array.from(v.slice(0, SIZE));
+    for (let i = 0; i < SIZE; i++) o[i] = i >= NAME ? (o[i] < 32 || o[i] > 126 ? 32 : o[i]) : Math.min(o[i], max(i));
+    return o;
+  }
+  function unpack(b) {                            /* eng_fm6.c fm6_unpack */
+    const v = new Uint8Array(SIZE);
+    for (let k = 0; k < 6; k++) {
+      const o = k * 17, d = k * 21;
+      for (let i = 0; i < 11; i++) v[d + i] = b[o + i] & 127;
+      v[d + 11] = b[o + 11] & 3; v[d + 12] = b[o + 11] >> 2 & 3; v[d + 13] = b[o + 12] & 7; v[d + 20] = b[o + 12] >> 3 & 15;
+      v[d + 14] = b[o + 13] & 3; v[d + 15] = b[o + 13] >> 2 & 7; v[d + 16] = b[o + 14] & 127; v[d + 17] = b[o + 15] & 1;
+      v[d + 18] = b[o + 15] >> 1 & 31; v[d + 19] = b[o + 16] & 127;
+    }
+    for (let i = 0; i < 9; i++) v[126 + i] = b[102 + i] & 127;
+    v[134] &= 31; v[135] = b[111] & 7; v[136] = b[111] >> 3 & 1;
+    for (let i = 0; i < 4; i++) v[137 + i] = b[112 + i] & 127;
+    v[141] = b[116] & 1; v[142] = b[116] >> 1 & 7; v[143] = b[116] >> 4 & 7; v[144] = b[117] & 127;
+    for (let i = 0; i < 10; i++) v[NAME + i] = b[118 + i] & 127;
+    return sanitize(v);
+  }
+  function pack(v) {                              /* eng_fm6.c fm6_pack */
+    const b = new Array(PACKED).fill(0);
+    for (let k = 0; k < 6; k++) {
+      const o = k * 17, d = k * 21;
+      for (let i = 0; i < 11; i++) b[o + i] = v[d + i] & 127;
+      b[o + 11] = (v[d + 11] & 3) | (v[d + 12] & 3) << 2; b[o + 12] = (v[d + 13] & 7) | (v[d + 20] & 15) << 3;
+      b[o + 13] = (v[d + 14] & 3) | (v[d + 15] & 7) << 2; b[o + 14] = v[d + 16] & 127;
+      b[o + 15] = (v[d + 17] & 1) | (v[d + 18] & 31) << 1; b[o + 16] = v[d + 19] & 127;
+    }
+    for (let i = 0; i < 9; i++) b[102 + i] = v[126 + i] & 127;
+    b[110] &= 31; b[111] = (v[135] & 7) | (v[136] & 1) << 3;
+    for (let i = 0; i < 4; i++) b[112 + i] = v[137 + i] & 127;
+    b[116] = (v[141] & 1) | (v[142] & 7) << 1 | (v[143] & 7) << 4; b[117] = v[144] & 127;
+    for (let i = 0; i < 10; i++) b[118 + i] = v[NAME + i] & 127;
+    return b;
+  }
+  const name = (v) => String.fromCharCode(...v.slice(NAME, NAME + 10)).replace(/\s+$/, "");
+  function setName(v, s) {
+    const t = String(s).toUpperCase().replace(/[^\x20-\x7E]/g, " ").slice(0, 10).padEnd(10, " ");
+    for (let i = 0; i < 10; i++) v[NAME + i] = t.charCodeAt(i);
+    return v;
+  }
+  const checksum = (a) => (128 - (a.reduce((s, x) => s + x, 0) & 127)) & 127;
+  /* every voice in a file's bytes: [{name, v}] (after Felucca 1.0.3's editor: files cut short, banks with a bad
+     checksum, several banks or voices in one file, raw 4096-byte banks one after another are read); badSum: messages
+     whose checksum did not match (still read), short: messages cut short (their whole voices read), skipped / kinds:
+     the SysEx that were not 6-operator voices (4-op, another maker, universal...), sysex: the file held any */
+  function parseSysex(bytes) {
+    const d = Uint8Array.from(bytes), voices = [], kinds = [];
+    let badSum = 0, short = 0, skipped = 0;
+    const add = (v) => voices.push({ v, name: name(v) });
+    const kind = (k) => { skipped++; if (!kinds.includes(k)) kinds.push(k); };
+    const sysex = d.includes(0xF0);
+    if (d[0] !== 0xF0 && !sysex) {                  /* raw data: banks of 4096, one voice of 155 or packed 128 */
+      if (d.length && d.length % 4096 === 0) {
+        for (let o = 0; o < d.length; o += 128) add(unpack(d.subarray(o, o + 128)));
+      } else if (d.length === SIZE) add(sanitize(d));
+      else if (d.length === PACKED) add(unpack(d));
+      return { voices, badSum, short, skipped, kinds, sysex };
+    }
+    for (let i = 0; i < d.length; i++) {
+      if (d[i] !== 0xF0) continue;
+      const id = d[i + 1], st = d[i + 2], f = d[i + 3];
+      if (id === 0x43 && st !== undefined && (st & 0xF0) === 0 && (f === 0 || f === 9) && i + 6 <= d.length) {
+        const want = f === 0 ? SIZE : 4096, s0 = i + 6;
+        let e = s0;
+        while (e < d.length && e < s0 + want && d[e] < 0x80) e++;
+        const data = d.subarray(s0, e);
+        if (data.length < want) short++;
+        else if (e < d.length && d[e] < 0x80 && checksum(data) !== d[e]) badSum++;
+        if (f === 0) {
+          if (data.length >= NAME) { const v = new Uint8Array(SIZE); v.set(data); add(sanitize(v)); }
+        } else {
+          for (let o = 0; o + 118 <= data.length; o += 128) {    /* whole voices, and one cut in its name (at 118) */
+            const pk = new Uint8Array(128); pk.set(data.subarray(o, o + 128)); add(unpack(pk));
+          }
+        }
+        i = e - 1;                                  /* on to the next F0 (the checksum, F7, junk are passed over) */
+        continue;
+      }
+      if (id === 0x43) kind(f === 3 || f === 4 ? "fm4" : "other43");
+      else if (id === 0x7E || id === 0x7F) kind("universal");
+      else if (id !== undefined && id < 0x80) kind("maker:" + (id === 0 ? [0, d[i + 2], d[i + 3]] : [id])
+        .map((x) => (x ?? 0).toString(16).toUpperCase().padStart(2, "0")).join(" "));
+    }
+    return { voices, badSum, short, skipped, kinds, sysex };
+  }
+  function singleSysex(v, ch = 0) {
+    const data = Array.from(sanitize(v));
+    return Uint8Array.from([0xF0, 0x43, ch & 15, 0, 0x01, 0x1B, ...data, checksum(data), 0xF7]);
+  }
+  function bankSysex(voices, ch = 0) {            /* up to 32 voices (155 bytes each), the rest the init voice */
+    const data = [];
+    for (let k = 0; k < 32; k++) data.push(...(voices[k] ? pack(voices[k]) : INIT_PK));
+    return Uint8Array.from([0xF0, 0x43, ch & 15, 9, 0x20, 0, ...data, checksum(data), 0xF7]);
+  }
+  /* the 32 algorithms (msfa's tables; fm6_core.c FM6_ALG): per operator, the sixth first */
+  const ALG = [[0xc1, 0x11, 0x11, 0x14, 0x01, 0x14], [0x01, 0x11, 0x11, 0x14, 0xc1, 0x14], [0xc1, 0x11, 0x14, 0x01, 0x11, 0x14],
+    [0xc1, 0x11, 0x94, 0x01, 0x11, 0x14], [0xc1, 0x14, 0x01, 0x14, 0x01, 0x14], [0xc1, 0x94, 0x01, 0x14, 0x01, 0x14],
+    [0xc1, 0x11, 0x05, 0x14, 0x01, 0x14], [0x01, 0x11, 0xc5, 0x14, 0x01, 0x14], [0x01, 0x11, 0x05, 0x14, 0xc1, 0x14],
+    [0x01, 0x05, 0x14, 0xc1, 0x11, 0x14], [0xc1, 0x05, 0x14, 0x01, 0x11, 0x14], [0x01, 0x05, 0x05, 0x14, 0xc1, 0x14],
+    [0xc1, 0x05, 0x05, 0x14, 0x01, 0x14], [0xc1, 0x05, 0x11, 0x14, 0x01, 0x14], [0x01, 0x05, 0x11, 0x14, 0xc1, 0x14],
+    [0xc1, 0x11, 0x02, 0x25, 0x05, 0x14], [0x01, 0x11, 0x02, 0x25, 0xc5, 0x14], [0x01, 0x11, 0x11, 0xc5, 0x05, 0x14],
+    [0xc1, 0x14, 0x14, 0x01, 0x11, 0x14], [0x01, 0x05, 0x14, 0xc1, 0x14, 0x14], [0x01, 0x14, 0x14, 0xc1, 0x14, 0x14],
+    [0xc1, 0x14, 0x14, 0x14, 0x01, 0x14], [0xc1, 0x14, 0x14, 0x01, 0x14, 0x04], [0xc1, 0x14, 0x14, 0x14, 0x04, 0x04],
+    [0xc1, 0x14, 0x14, 0x04, 0x04, 0x04], [0xc1, 0x05, 0x14, 0x01, 0x14, 0x04], [0x01, 0x05, 0x14, 0xc1, 0x14, 0x04],
+    [0x04, 0xc1, 0x11, 0x14, 0x01, 0x14], [0xc1, 0x14, 0x01, 0x14, 0x04, 0x04], [0x04, 0xc1, 0x11, 0x14, 0x04, 0x04],
+    [0xc1, 0x14, 0x04, 0x04, 0x04, 0x04], [0xc4, 0x04, 0x04, 0x04, 0x04, 0x04]];
+  /* operators 1..6 that are carriers (on the output bus), and the one with the feedback, of algorithm a (0..31) */
+  const carriers = (a) => [1, 2, 3, 4, 5, 6].filter((n) => !(ALG[a & 31][6 - n] & 3));
+  const feedbackOp = (a) => [1, 2, 3, 4, 5, 6].find((n) => (ALG[a & 31][6 - n] & 0xc0) === 0xc0);
+  /* an operator's frequency as text: x ratio, or Hz for a fixed one (msfa note osc_freq) */
+  function freqText(v, n) {
+    const fc = v[at(n, "FC")], ff = v[at(n, "FF")];
+    if (v[at(n, "MODE")]) return (10 ** ((fc & 3) + ff / 100)).toPrecision(4) + " Hz";
+    return "x" + ((fc ? fc : 0.5) * (1 + ff / 100)).toFixed(2);
+  }
+  const INIT_PK = [99,99,99,99,99,99,99,0,39,0,0,0,56,0,0,2,0,99,99,99,99,99,99,99,0,39,0,0,0,56,0,0,2,0,99,99,99,99,99,99,99,0,39,0,0,0,56,0,0,2,0,99,99,99,99,99,99,99,0,39,0,0,0,56,0,0,2,0,99,99,99,99,99,99,99,0,39,0,0,0,56,0,0,2,0,99,99,99,99,99,99,99,0,39,0,0,0,56,0,99,2,0,99,99,99,99,50,50,50,50,0,8,35,0,0,0,49,24,73,78,73,84,32,86,79,73,67,69];
+  const FACTORY_PK = [
+    [95,40,30,60,99,80,0,0,39,0,0,0,56,12,52,2,0,95,30,20,60,99,90,0,0,39,0,0,0,48,4,78,2,0,97,62,40,60,99,60,0,0,39,0,0,0,59,24,68,28,0,95,20,20,50,99,95,0,0,39,0,0,0,66,8,90,2,0,95,50,35,78,99,75,0,0,39,0,0,0,59,28,58,2,0,96,25,25,67,99,75,0,0,39,0,0,0,59,8,98,2,0,99,99,99,99,50,50,50,50,4,11,34,33,0,0,41,24,84,73,78,69,32,69,80,32,32,32],   /* TINE EP */
+    [99,60,40,45,99,50,0,0,39,0,0,0,56,0,60,2,0,99,60,40,45,99,50,0,0,39,0,0,0,40,0,78,10,40,99,50,30,40,99,60,0,0,39,0,0,0,56,12,70,10,0,99,45,30,40,99,70,0,0,39,0,0,0,72,4,84,4,38,99,35,25,35,99,70,0,0,39,0,0,0,56,12,78,6,50,99,40,25,35,99,80,0,0,39,0,0,0,56,4,96,2,0,99,99,99,99,50,50,50,50,4,8,35,0,0,0,1,24,71,76,65,83,83,32,66,69,76,76],   /* BELL */
+    [99,99,99,99,99,99,99,0,39,0,0,0,56,0,0,2,0,99,99,99,99,99,99,99,0,39,0,0,0,56,0,0,2,0,99,72,50,75,99,65,40,0,39,0,0,0,56,24,78,4,0,99,55,40,75,99,70,50,0,39,0,0,0,64,4,80,2,0,99,60,40,75,99,72,55,0,39,0,0,0,56,20,80,2,0,99,40,30,75,99,85,70,0,39,0,0,0,56,8,99,2,0,99,99,99,99,50,50,50,50,4,8,35,0,0,0,1,24,82,79,85,78,68,32,66,65,83,83],   /* FM BASS */
+    [52,50,40,60,99,85,82,0,39,0,0,0,56,8,72,2,0,62,50,40,60,99,92,90,0,39,0,0,0,40,4,88,2,0,50,50,40,60,99,88,85,0,39,0,0,0,56,12,78,2,0,62,50,40,60,99,92,90,0,39,0,0,0,72,4,92,2,0,55,50,40,60,99,88,85,0,39,0,0,0,56,12,80,2,0,65,50,40,60,99,92,90,0,39,0,0,0,56,4,98,2,0,80,60,99,60,46,50,50,50,4,13,33,50,6,0,57,24,66,82,65,83,83,32,83,69,67,84],   /* BRASS */
+    [35,30,40,40,85,90,85,0,39,0,0,0,56,0,50,2,0,38,30,40,40,99,95,90,0,39,0,0,0,56,0,80,4,0,30,25,40,40,80,90,85,0,39,0,0,0,56,4,55,4,0,40,30,40,40,99,95,90,0,39,0,0,0,80,0,92,2,0,35,30,40,40,85,90,80,0,39,0,0,0,56,4,60,2,0,40,30,40,40,99,95,90,0,39,0,0,0,40,0,92,2,0,99,99,99,99,50,50,50,50,4,10,30,60,4,0,41,24,83,79,70,84,32,80,65,68,32,32],   /* PAD */
+    [99,99,99,99,99,99,99,0,39,0,0,0,56,0,0,2,0,99,99,99,99,99,99,99,0,39,0,0,0,56,0,0,2,0,99,80,50,60,99,0,0,0,39,0,0,0,59,12,45,2,0,99,70,50,60,99,0,0,0,39,0,0,0,59,12,72,8,0,99,75,50,60,99,0,0,0,39,0,0,0,59,20,70,8,0,99,52,40,55,99,0,0,0,39,0,0,0,58,8,99,2,0,99,99,99,99,50,50,50,50,4,8,35,0,0,0,1,24,87,79,79,68,32,66,65,82,83,32],   /* MARIMBA */
+    [99,99,99,85,99,99,99,0,39,0,0,0,56,0,72,2,50,99,99,99,85,99,99,99,0,39,0,0,0,56,0,78,8,0,99,99,99,85,99,99,99,0,39,0,0,0,56,0,76,6,0,99,99,99,85,99,99,99,0,39,0,0,0,56,0,86,4,0,99,99,99,85,99,99,99,0,39,0,0,0,56,0,84,0,0,99,99,99,85,99,99,99,0,39,0,0,0,56,0,90,2,0,99,99,99,99,50,50,50,50,31,8,60,0,3,0,57,24,68,82,65,87,66,65,82,83,32,32],   /* ORGAN */
+    [99,99,99,99,99,99,99,0,39,0,0,0,56,0,0,2,0,99,99,99,99,99,99,99,0,39,0,0,0,56,0,0,2,0,99,75,40,60,99,30,0,0,39,0,0,0,58,12,68,2,0,99,60,40,60,99,30,0,0,39,0,0,0,66,8,74,4,0,99,70,40,60,99,40,0,0,39,0,0,0,58,16,76,6,0,99,45,30,60,99,60,0,0,39,0,0,0,58,8,98,2,0,99,99,99,99,50,50,50,50,4,8,35,0,0,0,1,24,78,89,76,79,78,32,80,73,67,75],   /* PLUCK */
+  ];
+  /* backup object 8, the PTCH bank as the firmware stores it (fm6_bank.c fm6_bank_t, 3472 bytes): "FM6B", version 1,
+     27 slots, the used bits, 4 reserved, then 27 packed records (an empty slot: zeros). slots: [packed 128 | null] */
+  function bankObj(slots) {
+    const o = new Uint8Array(16 + 27 * PACKED);
+    let used = 0;
+    o.set([0x46, 0x4D, 0x36, 0x42, 1, 0, 27, 0]);
+    for (let k = 0; k < 27; k++) if (slots[k]) { o.set(Array.from(slots[k], (x) => x & 0x7F), 16 + k * PACKED); used |= 1 << k; }
+    o.set([used & 255, (used >> 8) & 255, (used >> 16) & 255, (used >>> 24) & 255], 8);
+    return o;
+  }
+  /* bytes -> [packed | null] x 27; an empty object (length 0): all empty; anything else: null (not a bank) */
+  function bankUnobj(b) {
+    if (!b || !b.length) return new Array(27).fill(null);
+    if (b.length !== 16 + 27 * PACKED || b[0] !== 0x46 || b[1] !== 0x4D || b[2] !== 0x36 || b[3] !== 0x42 || b[4] !== 1 || b[6] !== 27) return null;
+    const used = (b[8] | (b[9] << 8) | (b[10] << 16) | (b[11] << 24)) >>> 0;
+    if (used >>> 27 || b.subarray(16).some((x) => x > 127)) return null;
+    return Array.from({ length: 27 }, (_, k) => ((used >> k) & 1 ? b.slice(16 + k * PACKED, 16 + (k + 1) * PACKED) : null));
+  }
+  const init = () => unpack(INIT_PK);
+  const factory = (k) => unpack(FACTORY_PK[k]);
+  return { OP, VOICE, OPI, VI, NAME, SIZE, PACKED, max, at, sanitize, unpack, pack, name, setName, checksum, parseSysex,
+    singleSysex, bankSysex, ALG, carriers, feedbackOp, freqText, INIT_PK, FACTORY_PK, init, factory, bankObj, bankUnobj,
+    TARGET: { TRACK: 0, BANK: 1, FACTORY: 2 }, BANK_N: 27 };
+})();
+function editState() {
+  const s = slots && slots[cur];
+  $("send").textContent = link ? "Put it on my FM-1" : "Connect my FM-1";
+  $("sendMsg").textContent = !link ? "Plug in your FM-1 to send this sound." : s && s.zones ? "This replaces " + s.name + " on button " + (cur + 1) + "." : "";
+}
+async function send() {
+  if (!link) {
+    await connect();
+    if (!link) $("sendMsg").textContent = $("msg").textContent ? [...$("msg").childNodes].map((n) => n.textContent).join(". ") : "";
+    return;
+  }
+  stopPlay(); busy = true;
+  const name = clean($("name").value) || "SOUND " + (cur + 1);
+  $("busyT").textContent = "Sending " + name; $("busyMsg").textContent = "Keep the cable plugged in."; $("prog").style.width = 0; $("done").hidden = true; show("busy");
+  let sent = false;
+  try {
+    const built = buildSlot(name, [{ s: toInt16(slotPcm(cut(), take.rate)), root: ROOT }]);
+    await S.smpUpload(link, cur, built.hdr, built.data, (n, t) => { $("prog").style.width = n / t * 100 + "%"; });
+    slots = (await S.smpInfo(link)).slots;
+    if (!slots[cur].zones) throw new Error("not stored");
+    sent = true;
+    await putOnKeys(cur);
+    $("busyT").textContent = name + " is ready!"; $("busyMsg").textContent = "Press the keys on your FM-1. Low keys play it slow, high keys play it fast.";
+    $("done").hidden = false;
+  } catch (e) {
+    console.warn(e);
+    if (sent) { $("busyT").textContent = name + " is saved"; $("busyMsg").textContent = "Go back, tap button " + (cur + 1) + " and choose Play it on the keys."; $("done").hidden = false; }
+    else {
+      drop();                                       /* start clean; the recording is still here */
+      show("edit"); drawWave(); editState();
+      $("sendMsg").textContent = "The sound didn't get there. Check the cable, connect, and send it again. Your sound is still here.";
+    }
+  }
+  busy = false; paint();
+}
+
+/* ---------- more sounds: SLOOP's presets, your own, and DX7 files ---------- */
+const KIND = {"808 BOOM":0,"808 DIRTY":0,"808 SLIDE":0,"SUB BASS":0,"PLUGG BASS":0,"REESE":0,"WOBBLE":0,"ACID 303":0,"FM BASS":0,"CZ BASS":0,"FAT BASS":0,"FUNK BASS":0,"WOW BASS":0,"GB BASS":0,"UP BASS":0,"DEEP BASS":0,"ROUND BASS":0,"BASS GTR":0,"MONO BASS":0,"PLUCK BASS":0,"NES BASS":0,"SAW BASS":0,"RHODES":1,"DX RHODES":1,"WURLI":1,"M1 PIANO":1,"AFRO KEYS":1,"GRAND PNO":1,"DUSTY PNO":1,"LOFI KEYS":1,"SOFT KEYS":1,"CLAV":1,"TINE EP":1,"FM GRAND":1,"SOUL ORGAN":2,"GOSPEL":2,"JAZZ ORGAN":2,"DIRTY B3":2,"HOUSE ORGN":2,"DRAWBARS":2,"ACCORDION":2,"ROCK ORGAN":2,"CHAPEL":2,"REGGAE ORG":2,"WARM PAD":3,"SAW PAD":3,"GLASS PAD":3,"DARK STR":3,"CZ STRING":3,"ATMOS PAD":3,"LOFI CLOUD":3,"VIBE HAZE":3,"CHOIR AAH":3,"SOUL OOH":3,"SOFT PAD":3,"ENSEMBLE":3,"STR CLOUD":3,"SHIMMER":3,"DRONE":3,"BOWED MTL":3,"WIND":3,"CELLO BOW":3,"GLASS BOWL":3,"OCEAN":3,"CZ PAD":3,"VOX PAD":3,"PNO FREEZE":3,"HORN CLOUD":3,"SINE PAD":3,"PULSE PAD":3,"SUPERSAW":4,"G-FUNK LD":4,"SYNC LEAD":4,"HOOVER":4,"TALKBOX":4,"GAME LEAD":4,"LOFI FLUTE":4,"FLUTE DUST":4,"FAT LEAD":4,"PAN FLUTE":4,"HARMONICA":4,"NZ ARCADE":4,"WAVE LEAD":4,"CZ LEAD":4,"ROBOT":4,"PWM LEAD":4,"SQR LEAD":4,"TRAP PLUCK":5,"RESO PLUCK":5,"PLUGG BELL":5,"TRAP BELL":5,"MUSIC BOX":5,"KALIMBA":5,"MARIMBA":5,"VIBES":5,"8BIT ARP":5,"GLASS BELL":5,"WOOD BARS":5,"NYLON PICK":5,"HARP":5,"STEEL DRUM":5,"GLOCKEN":5,"CELESTA":5,"XYLOPHONE":5,"STR PLUCK":5,"SITAR":5,"PHYS HARP":5,"BELL TREE":5,"MODAL BAR":5,"THUMB PNO":5,"NYLON GTR":5,"STEEL GTR":5,"MUTED GTR":5,"KOTO":5,"BANJO":5,"TANPURA":5,"CHIMES":5,"BIG BELL":5,"VIBRA BAR":5,"STEEL PAN":5,"WOOD BLOCK":5,"1BIT BEEP":5,"CZ RESO":5,"TUBE BELL":5,"FM PLUCK":5,"MIN STAB":6,"MIN7 STAB":6,"RAVE STAB":6,"DUB CHORD":6,"SYN BRASS":6,"CZ BRASS":6,"HORN STAB":6,"STRING STB":6,"BRASS SECT":6,"80S POLY":6,"CHIP CHORD":6,"POWER STAB":6,"SCRATCH":7,"GM KIT":7,"HAND DRUM":7,"MEMB TOMS":7,"RAIN":7,"NZ METAL":7,"TABLA":7,"CONGA":7,"TIMPANI":7,"VINYL":7,"HISS":7,"RISER":7,"NZ SNARE":7,"BITCRUSH":7,"RADIO":7,"CHIP NOISE":7,"BREAK 16":7,"CHOP 8":7,"REVERSE":7,"USR SLICE":7};
+const KINDS = ["Bass", "Piano & keys", "Organs", "Soft pads", "Leads", "Plucks & bells", "Stabs", "Weird & effects"];
+let bank = null, mine = [], file = null, tab = 0, chosen = null, acting = false, sure = false;
+const rd = (a, i) => { let s = ""; while (i < a.length && a[i]) s += String.fromCharCode(a[i++]); return [s, i + 1]; };
+const ask = (cmd, args, ms) => link.request(cmd, args, { timeout: ms || 1500, retries: 1 });
+const fm6 = () => link.info.protocol >= 9 ? link.info.engines.indexOf("FM6") : -1;
+async function readBank() {
+  bank = [];
+  for (let e = 0; e < link.info.engines.length; e++) {
+    const a = await ask(10, [e]); let i = 2, s;
+    for (let k = 0; k < a[1]; k++) { [s, i] = rd(a, i); bank.push({ name: s, e, k, kind: KIND[s] == null ? 7 : KIND[s] }); }
+  }
+}
+async function readMine() {
+  mine = [];
+  for (let at = 0, total = 32; at < total; at += 16) {
+    const a = await ask(16, [at, 16]); total = a[2]; let i = 3, s;
+    for (let k = 0; k < a[1]; k++) { const used = a[i]; [s, i] = rd(a, i + 2); mine.push(used ? s : null); }
+  }
+}
+async function freeVoice() {                      /* first empty place in the DX7 bank, or -1 */
+  const a = await ask(70, []); let i = 2;
+  for (let k = 0; k < a[0] + a[1]; k++) { const used = a[i]; i = rd(a, i + 1)[1]; if (!used && k >= a[0]) return k - a[0]; }
+  return -1;
+}
+const say = (s) => { $("now").textContent = s; };
+function items() { return file ? file : tab === 8 ? mine.map((name, slot) => ({ name, slot })).filter((x) => x.name) : bank.filter((x) => x.kind === tab); }
+function listing() {
+  $("sTitle").textContent = file ? "Sounds in this file" : "More sounds";
+  $("kinds").hidden = !!file;
+  $("kinds").replaceChildren(...[...KINDS, "Mine"].map((n, i) => {
+    const b = document.createElement("button"); b.textContent = n; b.setAttribute("aria-pressed", tab === i);
+    b.onclick = () => { if (acting) return; tab = i; chosen = null; say("Tap a sound, then press the keys."); listing(); }; return b;
+  }));
+  $("addFile").hidden = !!file || tab !== 8 || fm6() < 0;
+  const all = items();
+  $("list").replaceChildren(...all.map((x) => {
+    const b = document.createElement("button"); b.textContent = x.name; b.setAttribute("aria-pressed", chosen === x || !!chosen && x.slot != null && chosen.slot === x.slot);
+    b.onclick = () => tryIt(x); return b;
+  }));
+  if (!all.length) { const p = document.createElement("p"); p.className = "note"; p.textContent = "Nothing here yet. Add sounds from a DX7 file."; $("list").append(p); }
+  sure = false;
+  $("act").hidden = !chosen || (!file && tab !== 8) || chosen.kept;
+  $("act").textContent = file ? "Keep" : "Remove";
+}
+async function work(fn) {
+  if (acting || !link) return;
+  acting = true; $("act").disabled = true;
+  try { await fn(); }
+  catch (e) {
+    console.warn(e);
+    if (/timeout|closed/.test(e.message)) { drop(); file = null; paint(); show("home"); message("Your FM-1 stopped answering", "Check the cable, then tap Connect."); }
+    else say(e.message);
+  }
+  acting = false; $("act").disabled = false;
+}
+const check = (rc) => { if (rc === 3) throw new Error("Stop the music on your FM-1 first, then try again."); if (rc) throw new Error("That didn't work. Try again."); };
+async function toVoice(pk) {                      /* track 1 = FM6 at its defaults, playing this DX7 voice */
+  await S.track(link, 0);
+  const g = await S.findGlobal(link, link.info, "ENG");
+  await S.setParam(link, 1, g, fm6() === 0 ? 1 : 0); await S.setParam(link, 1, g, fm6());
+  check((await ask(69, [0, 0, ...pk]))[2]);
+}
+const tryIt = (x) => work(async () => {
+  if (x.pk) await toVoice(x.pk);
+  else { await S.track(link, 0); if (x.slot != null) check((await ask(20, [x.slot]))[1]); else await ask(8, [x.e, x.k]); }
+  live = -1; chosen = x; const y = scrollY; listing(); scrollTo(0, y); say(x.name + " is on the keys.");
+});
+$("act").onclick = () => work(async () => {
+  const x = chosen, last = link.info.pcount - 1;
+  if (file) {
+    await readMine();
+    const slot = mine.indexOf(null), v = await freeVoice();
+    if (slot < 0 || v < 0) throw new Error("Your FM-1 is full. Remove a sound from Mine first.");
+    say("Keeping " + x.name + "…");
+    check((await ask(69, [1, v, ...x.pk], 3000))[2]);
+    try {
+      await toVoice(x.pk); await S.trackParam(link, 0, last, 8 + v);
+      check((await ask(19, [slot, ...Array.from(x.name, (c) => c.charCodeAt(0)), 0], 3000))[1]);
+    } catch (e) { if (link && !/timeout|closed/.test(e.message)) await ask(71, [v], 3000); throw e; }
+    x.kept = true; await readMine(); listing(); say(x.name + " is in Mine.");
+  } else {
+    if (!sure) { sure = true; $("act").textContent = "Yes, remove"; say("Remove " + x.name + "?"); return; }
+    const voice = async (s) => { const a = await ask(17, [s]); const i = rd(a, 3)[1] + 2 * last; return a[1] && a[2] === fm6() ? (a[i] | a[i + 1] << 7) - 8192 - 8 : -1; };
+    const v = await voice(x.slot); let shared = false;
+    if (v >= 0) for (let s = 0; s < mine.length; s++) if (mine[s] && s !== x.slot && await voice(s) === v) shared = true;
+    check((await ask(21, [x.slot], 3000))[1]);
+    if (v >= 0 && !shared) check((await ask(71, [v], 3000))[1]);
+    chosen = null; await readMine(); listing(); say(x.name + " is gone.");
+  }
+});
+$("more").onclick = () => work(async () => {
+  $("moreMsg").textContent = "Getting the sounds…";
+  try { if (!bank) await readBank(); await readMine(); } finally { $("moreMsg").textContent = ""; }
+  file = null; chosen = null; say("Tap a sound, then press the keys."); listing(); show("sounds");
+});
+$("addFile").onclick = () => $("syx").click();
+$("syx").onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f || !link) return;
+  let v = [];
+  try { if (f.size < 2e6) v = FM6.parseSysex(new Uint8Array(await f.arrayBuffer())).voices; } catch (err) { console.warn(err); }
+  if (!v.length) { say("That isn't a DX7 sound file. Look for one ending in .syx."); return; }
+  file = v.slice(0, 320).map((x, i) => ({ name: x.name.replace(/[^ -~]/g, "").trim().toUpperCase() || "SOUND " + (i + 1), pk: Array.from(FM6.pack(x.v)) }));
+  chosen = null; listing(); say("Tap one to hear it. Keep the ones you like."); scrollTo(0, 0);
+};
+
+/* ---------- buttons ---------- */
+$("connect").onclick = connect;
+$("rec").onclick = record;
+$("pick").onclick = () => { stopRec(true); recIdle(); audio(); $("file").click(); };
+$("file").onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  const tok = ++recTok; $("recMsg").textContent = "Opening…";
+  try { await load(await f.arrayBuffer(), f.name.replace(/\.[^.]*$/, ""), tok); }
+  catch (err) { if (tok === recTok) recIdle("I can't open that one. Try a different sound."); }
+};
+$("send").onclick = send;
+$("change").onclick = openMake;
+$("redo").onclick = () => { stopPlay(); openMake(); };
+$("done").onclick = () => { paint(); show("home"); };
+$("playKeys").onclick = async () => {
+  $("playKeys").disabled = true;
+  try { await putOnKeys(cur); $("choiceMsg").textContent = "Ready. Press the keys on your FM-1."; }
+  catch (e) { $("choiceMsg").textContent = "Your FM-1 didn't answer. Check the cable, go back and connect again."; drop(); }
+  $("playKeys").disabled = false; paint();
+};
+document.querySelectorAll("[data-home]").forEach((b) => { b.onclick = () => { if (file && !$("sounds").hidden) { file = null; chosen = null; tab = 8; listing(); say("Tap a sound, then press the keys."); return; } stopRec(true); recIdle(); paint(); show("home"); }; });
+addEventListener("resize", () => { if (!$("edit").hidden && take) drawWave(); });
+paint();
+})();
+</script>
+</body>
+</html>
