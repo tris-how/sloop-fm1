@@ -27,6 +27,7 @@ jobs:
             /tmp/easy_test
             python3 web/make_site.py build/felucca.fwsc 2.8.5-easy site --beta
             mkdir -p site/sound-swap && cp sound-swap/index.html site/sound-swap/
+            python3 bluetooth/make.py site/bluetooth
             touch site/.nojekyll
           } 2>&1 | tee /tmp/res/build.log
       - name: Keep the log and the package

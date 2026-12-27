@@ -287,7 +287,7 @@ input[type=text]{display:block;width:100%;margin-top:6px;min-height:54px;border-
     return [u & 0x7F, (u >> 7) & 0x7F];
   }
   async function setParam(link, scope, id, value) {
-    const a = await link.request(CMD.SET, [scope & 0x7F, id & 0x7F, ...v14(value)], { timeout: 800, retries: 0 });
+    const a = await link.request(CMD.SET, [scope & 0x7F, ...pid(link, id), ...v14(value)], { timeout: 800, retries: 0 });
     const r = new Reader(a);
     return { scope: r.b(), id: r.b(), value: (r.b() | (r.b() << 7)) - 8192 };
   }
@@ -295,7 +295,8 @@ input[type=text]{display:block;width:100%;margin-top:6px;min-height:54px;border-
      and (v5) the protocol version. P_COUNT is all a song/backup check needs (see bkDevFormat). */
   function parseInfo(a) {
     const r = new Reader(a);
-    const o = { version: r.s(), nengines: r.b(), pcount: r.b(), gcount: r.b(), nstep: r.b(), pe0: r.b(),
+    const v = r.s(), wide = /optimist/i.test(v), w = () => wide ? r.b() | r.b() << 7 : r.b();
+    const o = { version: v, wide, nengines: r.b(), pcount: w(), gcount: w(), nstep: r.b(), pe0: w(),
       protocol: 0, engines: [] };
     for (let i = 0; i < o.nengines && r.i < a.length; i++) o.engines.push(r.s());
     if (r.i < a.length) r.b();                       /* NTRK */
@@ -306,16 +307,17 @@ input[type=text]{display:block;width:100%;margin-top:6px;min-height:54px;border-
     return parseInfo(await link.request(CMD.INFO, [], { timeout: 1000, retries: 2 }));
   }
   /* DESC: scope, id -> fmt, range, label, unit, and (fmt 8) one name per enum value. */
-  function parseDesc(a) {
+  const pid = (link, id) => link.info && link.info.wide ? [id & 0x7F, id >> 7 & 0x7F] : [id & 0x7F];
+  function parseDesc(a, wide) {
     const r = new Reader(a), num = () => (r.b() | (r.b() << 7)) - 8192;
-    const o = { scope: r.b(), id: r.b(), fmt: r.b() };
+    const o = { scope: r.b(), id: wide ? r.b() | r.b() << 7 : r.b(), fmt: r.b() };
     o.min = num(); o.max = num(); o.def = num();
     o.label = r.s(); o.unit = r.s(); o.names = [];
     if (o.fmt === 8) while (r.i < a.length) o.names.push(r.s());
     return o;
   }
   async function desc(link, scope, id) {
-    return parseDesc(await link.request(CMD.DESC, [scope & 0x7F, id & 0x7F], { timeout: 800, retries: 0 }));
+    return parseDesc(await link.request(CMD.DESC, [scope & 0x7F, ...pid(link, id)], { timeout: 800, retries: 0 }), link.info && link.info.wide);
   }
   /* TRACK (v3): no args queries, an index (0..2 synth, 3 drums) selects. Either reply lists every
      track: engine, preset, level, mute, armed. */
@@ -332,10 +334,10 @@ input[type=text]{display:block;width:100%;margin-top:6px;min-height:54px;border-
   }
   /* TRACK_PARAM (v4): one P_* of any track, without moving the selection. */
   async function trackParam(link, trackIndex, id, value) {
-    const args = [trackIndex & 3, id & 0x7F];
+    const args = [trackIndex & 3, ...pid(link, id)];
     if (value != null) args.push(...v14(value));
     const r = new Reader(await link.request(CMD.TRACK_PARAM, args, { timeout: 800, retries: 0 }));
-    r.b(); r.b();
+    r.b(); r.b(); if (link.info && link.info.wide) r.b();
     return (r.b() | (r.b() << 7)) - 8192;
   }
   /* G_ENGSEL is global id 20 on 2.6/2.7 and its DESC label is "ENG"; check that, then scan. */

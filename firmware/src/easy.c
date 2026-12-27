@@ -82,7 +82,7 @@ UI_SMALL static int easy_input(uint32_t *pressed)
     int32_t s;
     if ((fm1_in.buttons & sw) == sw) {
         if (!easy_t0)
-            easy_t0 = fm1_ms | 1u;
+            easy_t0 = fm1_ms ? fm1_ms : 1u;
         if (!easy_eat && fm1_ms - easy_t0 >= 3000u) {
             easy_eat = 1;
             ui_message("LET GO TO SWITCH");
