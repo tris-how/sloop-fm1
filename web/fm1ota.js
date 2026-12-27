@@ -123,6 +123,7 @@ export class Updater {
   constructor(access, log) {
     this.access = access;
     this.log = log || (() => {});
+    this.why = [];                       /* why a port was passed over, for the log when no FM-1 is found */
   }
 
   // one input against its candidate outputs: the matching port first (same name, or one name contains
@@ -135,9 +136,12 @@ export class Updater {
     const nm = input.name || "";
     const named = live.filter((o) => o.name === nm || (nm && o.name && (o.name.includes(nm) || nm.includes(o.name))));
     for (const output of (named.length ? named : live)) {
-      try { await input.open(); await output.open(); } catch (_) { continue; }
+      try { await input.open(); await output.open(); } catch (e) {
+        this.why.push(`BLOCKED: ${nm} > ${output.name} would not open (${e && e.name}): another program has it`); continue;
+      }
       const link = new Link(input, output);
       const id = await handshake(link, 2);
+      if (!id) this.why.push(`NO ANSWER: ${nm} > ${output.name} opened, but the FM-1 did not reply`);
       if (id && (!filter || filter(id))) return { link, id, name: input.name };
       link.close();
     }
@@ -216,7 +220,9 @@ export class Updater {
   // full install: running firmware -> loader -> new firmware
   async install(image, product, onStep) {
     const step = onStep || (() => {});
+    this.why = [];
     const dev = await this.find((id) => !IS_OTA(id));
+    if (!dev) this.log([...new Set(this.why), `OUTPUTS: ${[...this.access.outputs.values()].map((o) => `${o.name} (${o.state})`).join(", ") || "none"}`].join("\n"));
     if (!dev) throw fail("notfound", "FM-1 not found (USB cable, and no other app using it?)", this.seen());
     const [model] = product.split("_");
     if (dev.id.model !== model) { dev.link.close(); throw fail("model", `the device is ${dev.id.text}, the package is for ${product}`); }
