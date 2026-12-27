@@ -42,8 +42,11 @@ static FASTI(seqev) uint32_t trk_midi_ch(uint32_t i)
 #endif
 }
 
+static uint8_t easy_on = 1;                             /* EASY MODE (ui/optimist/op_easy.c) */
 static int midi_track_idx(uint32_t ch)
 {
+    if (easy_on)                                        /* any channel plays the part picked, channel 10 the drums */
+        return FELUCCA_DRUMS && ch == 9u ? (int)TRK_DRUM : (int)(song.sel % NTRK);
 #if FELUCCA_MIDI_CH
     uint32_t i;
     for (i = 0; i < NTRK; i++)

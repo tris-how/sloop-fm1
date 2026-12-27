@@ -1349,6 +1349,7 @@ static void home_hold_tick(uint32_t held)
     home_in();
 }
 #include "../../system/hpjack.h"                      /* the headphone jack (PB5), debounced: hp_poll */
+#include "op_easy.c"            /* EASY MODE: one screen for a new player */
 static void ui_input(void)
 {
     uint32_t pressed = fm1_input_edges(0), notes = fm1_input_note_edges(), held = fm1_in.buttons, id, taps, keys, n;
@@ -1366,6 +1367,8 @@ static void ui_input(void)
     enc_hold = 0;                                       /* (panel.c: every knob readable this pass) */
     if (pressed || notes)
         ui_input_ms = fm1_ms;
+    if (easy_input(pressed, held))                      /* EASY MODE took this pass (op_easy.c) */
+        return;
     if (name_on()) {                                    /* NAME: the keys type, SAVE done, HOME delete / cancel */
         name_frame(pressed, held);
         op_clean = 0;                                   /* (nothing pressed in NAME is a tap after it) */
@@ -1677,6 +1680,8 @@ static uint32_t op_btn_avail(void)                      /* a bit per panel butto
     static const uint8_t PAGE_BTN[] = {B_ENV, B_LFO, B_FX, B_SCL, B_EDIT, B_ARP};
     static const uint8_t PAGE_FAM[] = {FAM_ENV, FAM_LFO, FAM_FX, FAM_SCL, FAM_EDIT, FAM_ARP};
     uint32_t m = 1u << B_HOME | 1u << B_SAVE | 1u << B_PLAY, fam, i, l;
+    if (easy_on)
+        return EZ_BTNS;
     if (page_owned())
         return m;
     m |= 1u << B_REC | 1u << B_GLO | 1u << B_SEQ | op_oct_avail();
@@ -1730,7 +1735,11 @@ static void ui_leds(void)
                                                          * button does (the user, 2026-11-02: HOME was lit); the patterns peek (LFO) flashes LFO below */
         led_btn(nl, B_SEQ, FIF(FELUCCA_PATTERNS)(!lpk.on &&) ((fm1_ms / 300u) & 1u));
     else
-        led_btn(nl, op_screen_btn(), 1);
+        led_btn(nl, op_screen_btn(), !easy_on);
+#if FELUCCA_BLE
+    if (easy_on)                                        /* EASY MODE: GLO is Bluetooth: connected lit, looking for the keyboard flashing */
+        led_btn(nl, B_GLO, ez_bt_state() == 3u || (ez_bt_state() == 2u && blink));
+#endif
     if (lay.shown != LY_PLAY)                           /* the layer shown: its button (locked: blinking) */
         led_btn(nl, LAYER_BTN[lay.shown], lay.lock == LY_PLAY || ((fm1_ms / 300u) & 1u));
 #if FELUCCA_PATTERNS
@@ -1755,7 +1764,10 @@ static void ui_leds(void)
         nl[OP_LAMP_COL] |= (uint8_t)(1u << OP_LAMP_ROW);   /* PLAY's green LED: full */
     else if (lamp_dim())
         dl[OP_LAMP_COL] |= (uint8_t)(1u << OP_LAMP_ROW);   /* ... dim (the HAL's glow layer, as an available button's) */
-    keys_lit(&kf, &kd, &kh);                            /* the keys: full, half, dim, dark in every mode (op_keys.c, D10) */
+    if (easy_on)
+        kf = fm1_in.notes, kd = kh = 0;                 /* (EASY MODE: the keys held) */
+    else
+        keys_lit(&kf, &kd, &kh);                            /* the keys: full, half, dim, dark in every mode (op_keys.c, D10) */
     led_keys(nl, kf);
     led_keys(hl, kh);
     led_keys(dl, kd);
@@ -1816,6 +1828,10 @@ static void ui_draw(void)
     miss_tick();                                        /* a load used what this build lacks: say so (miss.c) */
 #endif
     mem_tick();                                         /* memory short for an engine: propose what to drop (above) */
+    if (easy_on) {                                      /* EASY MODE: its one screen (op_easy.c) */
+        easy_draw();
+        return;
+    }
 #if FELUCCA_ED_MIRROR
     mir_draw_begin();                                   /* (a frame the mirror's self-check hashes: io/editor/ed_mirror_sum.h) */
 #endif

@@ -471,7 +471,7 @@ static BOOT_ORDER void fm1_main(void)
              * ghost / hard modifiers, held for a long time */
             static uint32_t t0, shown;
             uint32_t both = (1u << panel.btn[B_OCTDN]) | (1u << panel.btn[B_OCTUP]);
-            if ((fm1_in.buttons & both) != both || song.playing) {
+            if ((fm1_in.buttons & both) != both || song.playing || easy_on) {   /* (not in EASY MODE: too easy to hold by accident) */
                 if (shown)
                     ui_say("UPDATE MODE ", "CANCELLED");
                 shown = 0;

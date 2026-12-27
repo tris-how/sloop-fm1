@@ -4545,7 +4545,11 @@ static void led_tests(void)
 #ifndef UIO_NO_MAIN                                     /* (tests/audio_hang_stress.c: its own main) */
 #include "ui_optimist_lockaudit.h"
 
+#if UI_OPTIMIST_NO_MAIN
+int ui_optimist_main(int argc, char **argv)       /* (tests/easy_bt_test.c has its own) */
+#else
 int main(int argc, char **argv)
+#endif
 {
     outdir = argc > 1 ? argv[1] : "build/host";
 #ifdef MIRROR_CHECK
@@ -4562,6 +4566,7 @@ int main(int argc, char **argv)
         for (i = 0; i < 44u; i++)
             FM1_KEYMAP[1u + i / 11u][i % 11u] = REAL[i / 11u][i % 11u];
     }
+    easy_on = 0;                                        /* (these tests are all of Optimist; EASY MODE's: easy_bt_test.c) */
     host_tracks_init();
 #if FELUCCA_PATTERNS
     memset(nor, 0xFF, sizeof nor);                      /* an erased NOR: the section log empty */

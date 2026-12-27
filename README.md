@@ -1,3 +1,7 @@
+> **Modified version: Easy Mode with Bluetooth (December 2026).** This branch is [Optimist](https://github.com/w0ts/optimist) 0.7 (commit 24e2534) by w0ts, changed by tris-how. It is not the original Optimist and has not been tested on a real FM-1. The changes: `firmware/src/ui/optimist/op_easy.c` (one simple screen with a Bluetooth page, on at power-on; HOME + SAVE held 3 s switches to all of Optimist and back), its hooks in `op_input.c`, `seq.c`, `seq_midi.c` and `main.c`, `tests/easy_bt_test.c`, and the build's options in `config/easy-bt.config`. Licence unchanged (GPL-3.0-only, see LICENSING.md).
+>
+> Build: `python3 tools/optimist.py setup`, then `python3 tools/optimist.py build --classic --config config/easy-bt.config`. Installer: https://tris-how.github.io/sloop-fm1/bluetooth/
+
 # Optimist
 
 > ## [→ w0ts.github.io/optimist](https://w0ts.github.io/optimist/)

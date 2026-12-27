@@ -2325,7 +2325,11 @@ static void key_down(uint32_t k)
         if (layer != LY_ROLL)
             lvl = LV_NORM;                            /* (the Optimist UI: OCT- / OCT+ held are SHIFT / SHIFT2, mute and select;
                                                        * a ghost or hard hit is entered on STEP; the ARP layer keeps its rolls') */
-        if (FAST_CALL(seqev, punch_key)(k) >= 0 && layer == LY_PLAY) {  /* the Optimist UI: a white key is a step on every page (the user, */
+        if (easy_on && lane == DLANE_NONE) {          /* (EASY MODE: every key plays a drum, the white ones in their order) */
+            static const uint8_t W[12] = {0, 0, 1, 0, 2, 0, 3, 4, 0, 5, 0, 6};   /* from F */
+            lane = (W[k % 12u] + 7u * (k / 12u)) % DRUM_LANES;
+        }
+        if (!easy_on && FAST_CALL(seqev, punch_key)(k) >= 0 && layer == LY_PLAY) {  /* the Optimist UI: a white key is a step on every page (the user, */
             kb_kind[k] = KS_UI;                       /* 2026-10-16: "while in drum mode they are always the step seq"): */
             kb_nt[k][0] = (uint8_t)LY_STEP;           /* the UI's (op_step.c step_key), as STEP's */
             FAST_CALL(seqev, lk_push)(LY_STEP, k, 1);
